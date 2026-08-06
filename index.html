@@ -75,11 +75,11 @@
     background:linear-gradient(90deg, var(--amber), var(--teal));
   }
   .login-eyebrow{
-    font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--ink-faint);
+    font-family:'JetBrains Mono', monospace; font-size:14px; color:var(--ink-faint);
     letter-spacing:0.15em; text-transform:uppercase; margin-bottom:6px;
   }
-  .login-card h1{ font-size:34px; line-height:1; margin-bottom:28px; color:var(--ink); }
-  .login-card h1 span{ color:var(--amber); }
+  .login-card h1{ font-size:34px; line-height:1; margin-bottom:28px; color:#1f5fd1; }
+  .login-card h1 span{ color:#1f5fd1; }
   .field{ margin-bottom:16px; }
   .field label{
     display:block; font-size:11px; text-transform:uppercase; letter-spacing:0.1em;
@@ -120,9 +120,9 @@
     display:flex; flex-direction:column; height:100vh; position:sticky; top:0;
   }
   .sidebar-header{ padding:22px 20px; border-bottom:1px solid var(--line); }
-  .sidebar-header .eyebrow{ font-family:'JetBrains Mono'; font-size:10px; color:var(--ink-faint); letter-spacing:0.15em; }
-  .sidebar-header h1{ font-size:24px; color:var(--ink); margin-top:2px; }
-  .sidebar-header h1 span{ color:var(--amber); }
+  .sidebar-header .eyebrow{ font-family:'JetBrains Mono'; font-size:14px; color:var(--ink-faint); letter-spacing:0.15em; }
+  .sidebar-header h1{ font-size:24px; color:#1f5fd1; margin-top:2px; }
+  .sidebar-header h1 span{ color:#1f5fd1; }
 
   .sidebar-user{ padding:14px 20px; border-bottom:1px solid var(--line); }
   .sidebar-user .name{ font-size:14px; font-weight:600; }
@@ -279,7 +279,7 @@
     padding:20px 24px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center;
     position:sticky; top:0; background:var(--panel); z-index:2;
   }
-  .modal-head h3{ font-size:22px; }
+  .modal-head h3{ font-size:22px; color:#1f5fd1; }
   .modal-close{ cursor:pointer; color:var(--ink-faint); font-size:22px; line-height:1; background:none; border:none; }
   .modal-close:hover{ color:var(--ink); }
   .modal-body{ padding:22px 24px; }
@@ -365,8 +365,8 @@
         <div class="nav-item" onclick="openConfigAdmin()"><div class="nav-item-row"><span class="txt">Configuración</span></div></div>
       </div>
     </div>
-    <div class="sidebar-footer">
-      <button class="btn btn-block" onclick="openCotizacionModal()">+ Nueva cotización</button>
+    <div class="sidebar-footer" id="sidebarFooterNueva">
+      <button class="btn btn-block" style="background:#1f5fd1; color:#ffffff;" onmouseover="this.style.background='#3a75e0'" onmouseout="this.style.background='#1f5fd1'" onclick="openCotizacionModal()">+ Nueva cotización</button>
     </div>
   </div>
 
@@ -405,7 +405,7 @@
         <textarea id="cotDescripcion" rows="3" placeholder="Descripción..."></textarea>
       </div>
       <div class="row2">
-        <div class="field">
+        <div class="field" id="cotValorFieldWrap">
           <label>Valor</label>
           <input type="number" id="cotValor" class="mono" placeholder="0">
         </div>
@@ -426,7 +426,12 @@
         <div id="cotArchivoActual" style="margin-top:8px; font-size:12px;"></div>
       </div>
       <div class="field" id="facturaFieldWrap" style="display:none;">
-        <label>Archivo de la factura <span style="color:var(--rust);">(obligatorio para marcar Facturada)</span></label>
+        <label>Factura <span style="color:var(--rust);">(obligatorio para marcar Facturada)</span></label>
+        <div id="facturaNotifyBlock" style="margin-bottom:10px;">
+          <button class="btn-teal btn btn-block" id="cotNotificarFacturaBtn" onclick="notificarFacturaLista()">Notificar por WhatsApp que la factura está lista</button>
+          <div style="font-size:11px; color:var(--ink-faint); margin-top:6px;">Debes notificar antes de poder subir el archivo y marcar como Facturada.</div>
+        </div>
+        <div id="facturaNotifiedMsg" style="display:none; font-size:12px; color:var(--green); margin-bottom:8px;">✓ Ya notificaste que la factura está lista.</div>
         <input type="file" id="cotFactura" accept=".pdf,.jpg,.jpeg,.png,.webp">
         <div id="cotFacturaActual" style="margin-top:8px; font-size:12px;"></div>
       </div>
@@ -663,6 +668,7 @@ function startApp(){
   document.getElementById('userName').textContent = currentUser.nombre;
   document.getElementById('userRole').textContent = currentUser.rol;
   document.getElementById('adminNavSection').style.display = currentUser.rol === 'administrador' ? 'block' : 'none';
+  document.getElementById('sidebarFooterNueva').style.display = canCreateCot() ? 'block' : 'none';
   listenEmpresas();
   listenCotizaciones();
   loadConfig();
@@ -760,6 +766,10 @@ function renderDashboard(main){
   const facturadas = cotizaciones.filter(c=>c.estado==='Facturada');
   const totalFacturado = facturadas.reduce((s,c)=> s + (Number(c.valor)||0), 0);
   const rechazadas = cotizaciones.filter(c=>c.estado==='Rechazada').length;
+  const ocultarValores = currentUser.rol === 'facturacion';
+  const facturadoStat = ocultarValores
+    ? `<div class="stat-card green"><div class="label">Facturas</div><div class="value mono">${facturadas.length}</div></div>`
+    : `<div class="stat-card green"><div class="label">Total facturado</div><div class="value mono">$${fmtNum(totalFacturado)}</div></div>`;
 
   main.innerHTML = `
     <div class="topbar">
@@ -775,7 +785,7 @@ function renderDashboard(main){
       <div class="stat-card amber"><div class="label">Total cotizaciones</div><div class="value mono">${totalCot}</div></div>
       <div class="stat-card amber"><div class="label">En revisión</div><div class="value mono">${enRevision}</div></div>
       <div class="stat-card teal"><div class="label">Aprobadas</div><div class="value mono">${aprobadas}</div></div>
-      <div class="stat-card green"><div class="label">Total facturado</div><div class="value mono">$${fmtNum(totalFacturado)}</div></div>
+      ${facturadoStat}
       <div class="stat-card rust"><div class="label">Rechazadas</div><div class="value mono">${rechazadas}</div></div>
     </div>
     <div class="page-header"><h2 style="font-size:22px;">Empresas</h2></div>
@@ -788,10 +798,15 @@ function renderEmpresasGrid(){
   const grid = document.getElementById('empresasGrid');
   if(!grid) return;
   grid.innerHTML = '';
+  const ocultarValores = currentUser.rol === 'facturacion';
   empresas.forEach(e => {
     const cots = cotizaciones.filter(c => c.empresaId === e.id);
     const enRevision = cots.filter(c=>c.estado==='En revisión').length;
-    const facturado = cots.filter(c=>c.estado==='Facturada').reduce((s,c)=>s+(Number(c.valor)||0),0);
+    const facturadasEmp = cots.filter(c=>c.estado==='Facturada');
+    const facturado = facturadasEmp.reduce((s,c)=>s+(Number(c.valor)||0),0);
+    const tercerStat = ocultarValores
+      ? `<div><b class="mono">${facturadasEmp.length}</b> facturadas</div>`
+      : `<div><b class="mono">$${fmtNum(facturado)}</b> facturado</div>`;
     const card = document.createElement('div');
     card.className = 'empresa-card' + (e.activa === false ? ' inactiva' : '');
     card.onclick = () => goEmpresa(e.id);
@@ -802,7 +817,7 @@ function renderEmpresasGrid(){
       <div class="mini-stats">
         <div><b>${cots.length}</b> cotiz.</div>
         <div><b>${enRevision}</b> en revisión</div>
-        <div><b class="mono">$${fmtNum(facturado)}</b> facturado</div>
+        ${tercerStat}
       </div>
     `;
     grid.appendChild(card);
@@ -879,7 +894,7 @@ function renderEmpresaView(main){
         <input type="text" placeholder="Buscar por número, cliente o descripción..." onclick="goBuscar()" readonly>
       </div>
       <div class="topbar-actions">
-        <button class="btn btn-outline" onclick="openCotizacionModal(null, '${emp.id}')">+ Cotización para esta empresa</button>
+        ${canCreateCot() ? `<button class="btn btn-outline" onclick="openCotizacionModal(null, '${emp.id}')">+ Cotización para esta empresa</button>` : ''}
       </div>
     </div>
     <div class="page-header">
@@ -936,7 +951,7 @@ function buildCotCard(c){
     <div class="cliente">${escapeHtml(c.cliente||'Sin cliente')}</div>
     <div class="desc">${escapeHtml(c.descripcion||'')}</div>
     <div class="bottom-row">
-      <span class="valor mono">$${fmtNum(c.valor)}</span>
+      ${currentUser.rol === 'facturacion' ? '<span></span>' : `<span class="valor mono">$${fmtNum(c.valor)}</span>`}
       ${currentView.type==='buscar'||currentView.type==='dashboard' ? `<span class="empresa-chip">${escapeHtml(emp?.nombre||'')}</span>` : ''}
     </div>
   `;
@@ -952,15 +967,15 @@ function canCreateCot(){
 }
 function canEditEstado(currentEstado){
   // proyecmec: solo sube, no mueve el kanban
-  // facturacion (incluye a Andrea): mueve todo el flujo, aprueba/rechaza/factura
-  // administrador: todo
+  // facturacion (Andrea): solo mueve de "En facturación" a "Facturada". Nada de aprobaciones.
+  // administrador: todo, incluidas las aprobaciones/rechazos
   if(currentUser.rol === 'administrador') return true;
-  if(currentUser.rol === 'facturacion') return true;
+  if(currentUser.rol === 'facturacion') return currentEstado === 'En facturación';
   return false;
 }
 function allowedEstadosFor(current){
   if(currentUser.rol === 'administrador') return ESTADOS;
-  if(currentUser.rol === 'facturacion') return ESTADOS;
+  if(currentUser.rol === 'facturacion') return current === 'En facturación' ? ['En facturación','Facturada'] : [current];
   return [current];
 }
 
@@ -972,9 +987,15 @@ async function moveCotizacionEstado(cotId, nuevoEstado){
     showToast('No tienes permiso para mover a este estado.');
     return;
   }
-  if(nuevoEstado === 'Facturada' && !cot.facturaUrl){
-    showToast(`Falta subir la factura de ${cot.consecutivo}. Ábrela y adjunta el archivo antes de marcarla como Facturada.`);
-    return;
+  if(nuevoEstado === 'Facturada'){
+    if(!cot.facturaNotificada){
+      showToast(`Primero debes notificar por WhatsApp que la factura de ${cot.consecutivo} está lista. Ábrela para notificar.`);
+      return;
+    }
+    if(!cot.facturaUrl){
+      showToast(`Falta subir la factura de ${cot.consecutivo}. Ábrela y adjunta el archivo antes de marcarla como Facturada.`);
+      return;
+    }
   }
   const historial = cot.historial || [];
   historial.push({ estado: nuevoEstado, fecha: new Date().toISOString(), usuario: currentUser.nombre });
@@ -983,8 +1004,6 @@ async function moveCotizacionEstado(cotId, nuevoEstado){
 
   if(nuevoEstado === 'Aprobada'){
     showNotifyToast(`Cotización ${cot.consecutivo} aprobada.`, () => notifyProyecmec(cot, 'aprobada'));
-  } else if(nuevoEstado === 'Facturada'){
-    showNotifyToast(`Cotización ${cot.consecutivo} facturada.`, () => notifyProyecmec(cot, 'facturada'));
   }
 }
 
@@ -997,7 +1016,7 @@ function notifyProyecmec(cot, tipo){
   if(tipo === 'aprobada'){
     mensaje = `Facturación aprobó la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}, valor $${fmtNum(cot.valor)}. Queda lista para pasar a facturación.`;
   } else {
-    mensaje = `Andrea dejó lista la factura de la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}, valor $${fmtNum(cot.valor)}.`;
+    mensaje = `Ya quedó lista la factura de la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}.`;
   }
   const url = `https://wa.me/${configGeneral.telefonoProyecmec}?text=${encodeURIComponent(mensaje)}`;
   window.open(url, '_blank');
@@ -1016,6 +1035,7 @@ window.openCotizacionModal = function(cotId, presetEmpresaId){
 
   const empSelect = document.getElementById('cotEmpresa');
   empSelect.innerHTML = empresas.filter(e=>e.activa!==false).map(e => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('');
+  document.getElementById('cotValorFieldWrap').style.display = currentUser.rol === 'facturacion' ? 'none' : 'block';
 
   if(cotId){
     const c = cotizaciones.find(x=>x.id===cotId);
@@ -1053,6 +1073,11 @@ window.openCotizacionModal = function(cotId, presetEmpresaId){
     facturaActual.innerHTML = c.facturaUrl
       ? `<a href="${c.facturaUrl}" target="_blank" style="color:var(--green);">📎 ${escapeHtml(c.facturaNombre||'Ver factura')}</a>`
       : '<span style="color:var(--ink-faint);">Sin factura adjunta todavía.</span>';
+
+    const yaNotificada = !!c.facturaNotificada;
+    document.getElementById('facturaNotifyBlock').style.display = yaNotificada ? 'none' : 'block';
+    document.getElementById('facturaNotifiedMsg').style.display = yaNotificada ? 'block' : 'none';
+    document.getElementById('cotFactura').disabled = currentUser.rol === 'administrador' ? false : !yaNotificada;
   } else {
     title.textContent = 'Nueva cotización';
     document.getElementById('cotConsecutivo').value = '';
@@ -1109,9 +1134,15 @@ window.saveCotizacion = async function(){
   if(!cliente){ showToast('Ingresa el cliente.'); return; }
 
   const cExisting = editingCotId ? cotizaciones.find(x=>x.id===editingCotId) : null;
-  if(estado === 'Facturada' && !(cExisting && cExisting.facturaUrl) && !facturaFile){
-    showToast('Debes subir el archivo de la factura antes de marcar como Facturada.');
-    return;
+  if(estado === 'Facturada'){
+    if(!(cExisting && cExisting.facturaNotificada)){
+      showToast('Primero debes notificar por WhatsApp que la factura está lista.');
+      return;
+    }
+    if(!(cExisting && cExisting.facturaUrl) && !facturaFile){
+      showToast('Debes subir el archivo de la factura antes de marcar como Facturada.');
+      return;
+    }
   }
 
   let archivoData = {};
@@ -1192,6 +1223,33 @@ window.sendWhatsapp = function(){
   const url = `https://wa.me/${emp.telefono}?text=${encodeURIComponent(mensaje)}`;
   window.open(url, '_blank');
 }
+
+window.notificarFacturaLista = async function(){
+  if(!editingCotId) return;
+  const c = cotizaciones.find(x=>x.id===editingCotId);
+  if(!c) return;
+  if(!configGeneral.telefonoProyecmec){
+    showToast('No hay número de Proyecmec/Administrador configurado. Ve a Configuración.');
+    return;
+  }
+  notifyProyecmec(c, 'facturada');
+  try{
+    await updateDoc(doc(db,'cotizaciones', editingCotId), {
+      facturaNotificada: true,
+      facturaNotificadaPor: currentUser.nombre,
+      facturaNotificadaFecha: new Date().toISOString()
+    });
+  }catch(e){
+    console.error(e);
+    showToast('No se pudo registrar la notificación.');
+    return;
+  }
+  document.getElementById('facturaNotifyBlock').style.display = 'none';
+  document.getElementById('facturaNotifiedMsg').style.display = 'block';
+  document.getElementById('cotFactura').disabled = false;
+  showToast('Notificación enviada. Ya puedes subir la factura.');
+}
+
 
 window.deleteCotizacion = async function(){
   if(!editingCotId) return;
