@@ -1066,7 +1066,7 @@ window.openCotizacionModal = function(cotId, presetEmpresaId){
       : '<span style="color:var(--ink-faint);">Sin archivo adjunto todavía.</span>';
 
     const facturaWrap = document.getElementById('facturaFieldWrap');
-    const canSeeFactura = currentUser.rol === 'administrador' || currentUser.rol === 'facturacion';
+    const canSeeFactura = currentUser.rol === 'administrador' || (currentUser.rol === 'facturacion' && c.estado === 'En facturación');
     facturaWrap.style.display = canSeeFactura ? 'block' : 'none';
     document.getElementById('cotFactura').value = '';
     const facturaActual = document.getElementById('cotFacturaActual');
