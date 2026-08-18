@@ -1058,7 +1058,7 @@ window.openCotizacionModal = function(cotId, presetEmpresaId){
     renderHistorial(c.historial || []);
     deleteBtn.style.display = currentUser.rol === 'administrador' ? 'inline-flex' : 'none';
     empSelect.disabled = currentUser.rol !== 'administrador';
-    document.getElementById('cotWhatsappBtn').style.display = 'inline-flex';
+    document.getElementById('cotWhatsappBtn').style.display = (currentUser.rol === 'facturacion') ? 'none' : 'inline-flex';
     document.getElementById('cotArchivo').value = '';
     const archivoWrap = document.getElementById('cotArchivoActual');
     archivoWrap.innerHTML = c.archivoUrl
