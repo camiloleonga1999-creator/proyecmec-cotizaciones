@@ -368,6 +368,9 @@
     <div class="sidebar-footer" id="sidebarFooterNueva">
       <button class="btn btn-block" style="background:#1f5fd1; color:#ffffff;" onmouseover="this.style.background='#3a75e0'" onmouseout="this.style.background='#1f5fd1'" onclick="openCotizacionModal()">+ Nueva cotización</button>
     </div>
+    <div class="sidebar-footer" id="sidebarFooterTicket" style="display:none;">
+      <button class="btn-teal btn btn-block" onclick="openTicketModal()">+ Factura directa (sin cotización)</button>
+    </div>
   </div>
 
   <div class="main" id="mainContent">
@@ -411,7 +414,7 @@
         </div>
         <div class="field">
           <label>Estado</label>
-          <select id="cotEstado">
+          <select id="cotEstado" onchange="handleEstadoGate()">
             <option>En revisión</option>
             <option>Aprobada</option>
             <option>Rechazada</option>
@@ -420,6 +423,11 @@
           </select>
         </div>
       </div>
+      <div id="estadoGateWrap" style="display:none; margin-bottom:14px;">
+        <button class="btn-teal btn btn-block" id="estadoGateBtn" onclick="notificarEstadoGate()"></button>
+        <div style="font-size:11px; color:var(--ink-faint); margin-top:6px;">Debes notificar antes de poder guardar este cambio de estado.</div>
+      </div>
+      <div id="estadoGateOkMsg" style="display:none; font-size:12px; color:var(--green); margin-bottom:14px;"></div>
       <div class="field">
         <label>Archivo de la cotización (PDF o imagen)</label>
         <input type="file" id="cotArchivo" accept=".pdf,.jpg,.jpeg,.png,.webp">
@@ -435,6 +443,24 @@
         <input type="file" id="cotFactura" accept=".pdf,.jpg,.jpeg,.png,.webp">
         <div id="cotFacturaActual" style="margin-top:8px; font-size:12px;"></div>
       </div>
+      <div id="pagoControlWrap" style="display:none;">
+        <label style="display:block; font-size:11px; text-transform:uppercase; letter-spacing:0.1em; color:var(--ink-dim); margin:16px 0 8px; font-weight:600;">Control de pago</label>
+        <div id="pagoValoresWrap" class="row2">
+          <div class="field">
+            <label>Abono</label>
+            <input type="number" id="pagoAbono" class="mono" placeholder="0">
+          </div>
+          <div class="field">
+            <label>Saldo pendiente</label>
+            <input type="number" id="pagoSaldo" class="mono" placeholder="0">
+          </div>
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink); margin:4px 0 12px; cursor:pointer;">
+          <input type="checkbox" id="pagoCancelada" onchange="togglePagoCancelada()" style="width:16px; height:16px;">
+          Cancelada en su totalidad
+        </label>
+        <button class="btn-teal btn btn-block" onclick="savePagoControl()">Guardar control de pago</button>
+      </div>
       <div id="historialWrap" style="display:none;">
         <label style="display:block; font-size:11px; text-transform:uppercase; letter-spacing:0.1em; color:var(--ink-dim); margin:16px 0 8px; font-weight:600;">Historial</label>
         <div class="historial" id="historialList"></div>
@@ -445,6 +471,48 @@
       <button class="btn-teal btn" id="cotWhatsappBtn" onclick="sendWhatsapp()" style="display:none;">Notificar WhatsApp</button>
       <button class="btn-outline btn" onclick="closeCotModal()">Cancelar</button>
       <button class="btn" onclick="saveCotizacion()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: Factura directa (ticket sin cotización) ============ -->
+<div class="modal-overlay" id="ticketModalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Factura directa</h3>
+      <button class="modal-close" onclick="closeTicketModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12px; color:var(--ink-dim); margin-bottom:14px; line-height:1.5;">
+        Úsalo cuando necesites dejar registrada una factura sin que exista una cotización previa en el sistema.
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Empresa</label>
+          <select id="ticketEmpresa"></select>
+        </div>
+        <div class="field">
+          <label>Cliente</label>
+          <input type="text" id="ticketCliente" placeholder="Nombre del cliente">
+        </div>
+      </div>
+      <div class="field">
+        <label>Descripción (opcional)</label>
+        <textarea id="ticketDescripcion" rows="2" placeholder="Descripción..."></textarea>
+      </div>
+      <div class="field">
+        <label>Factura <span style="color:var(--rust);">(obligatorio)</span></label>
+        <div id="ticketNotifyBlock" style="margin-bottom:10px;">
+          <button class="btn-teal btn btn-block" onclick="notificarTicketDirecto()">Notificar por WhatsApp que la factura está lista</button>
+          <div style="font-size:11px; color:var(--ink-faint); margin-top:6px;">Debes notificar antes de poder subir el archivo y guardar.</div>
+        </div>
+        <div id="ticketNotifiedMsg" style="display:none; font-size:12px; color:var(--green); margin-bottom:8px;">✓ Ya notificaste que la factura está lista.</div>
+        <input type="file" id="ticketFactura" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline btn" onclick="closeTicketModal()">Cancelar</button>
+      <button class="btn" onclick="saveTicketDirecto()">Guardar factura</button>
     </div>
   </div>
 </div>
@@ -517,6 +585,7 @@
           <label>Rol</label>
           <select id="newUserRol">
             <option value="administrador">Administrador</option>
+            <option value="aprobacion">Aprobación</option>
             <option value="facturacion">Facturación</option>
             <option value="proyecmec">Proyecmec</option>
           </select>
@@ -536,11 +605,25 @@
     </div>
     <div class="modal-body">
       <div class="field">
-        <label>WhatsApp de Proyecmec / Administrador</label>
+        <label>WhatsApp de Fernando (Proyecmec / Administrador)</label>
         <input type="text" id="configTelefonoProyecmec" placeholder="573001234567">
       </div>
       <div style="font-size:12px; color:var(--ink-dim); line-height:1.5; margin-top:-6px; margin-bottom:16px;">
-        A este número se enviará la notificación automática cuando Facturación apruebe una cotización, y cuando Andrea deje una factura lista.
+        Recibe la notificación cuando una cotización queda "Facturada".
+      </div>
+      <div class="field">
+        <label>WhatsApp de Andrea (Facturación)</label>
+        <input type="text" id="configTelefonoAndrea" placeholder="573001234567">
+      </div>
+      <div style="font-size:12px; color:var(--ink-dim); line-height:1.5; margin-top:-6px; margin-bottom:16px;">
+        Recibe la notificación cuando una cotización pasa a "En facturación".
+      </div>
+      <div class="field">
+        <label>WhatsApp de Milena</label>
+        <input type="text" id="configTelefonoMilena" placeholder="573001234567">
+      </div>
+      <div style="font-size:12px; color:var(--ink-dim); line-height:1.5; margin-top:-6px; margin-bottom:16px;">
+        Recibe la notificación cuando pasa a "En facturación" Y cuando queda "Facturada".
       </div>
       <button class="btn btn-block" onclick="saveConfig()">Guardar configuración</button>
 
@@ -614,10 +697,11 @@ let usuarios = [];
 let currentView = { type: "dashboard", empresaId: null };
 let editingCotId = null;
 let selectedColor = "#f2a93b";
+let gateNotifState = {};
 
 const PALETTE = ["#f2a93b","#3fa7a2","#4caf6d","#c1483a","#8b7fd6","#e0895f","#5aa9e6","#d64f8a"];
 const ESTADOS = ["En revisión","Aprobada","Rechazada","En facturación","Facturada"];
-let configGeneral = { telefonoProyecmec: "" };
+let configGeneral = { telefonoProyecmec: "", telefonoAndrea: "", telefonoMilena: "" };
 
 /* ============================================================
    LOGIN
@@ -669,6 +753,7 @@ function startApp(){
   document.getElementById('userRole').textContent = currentUser.rol;
   document.getElementById('adminNavSection').style.display = currentUser.rol === 'administrador' ? 'block' : 'none';
   document.getElementById('sidebarFooterNueva').style.display = canCreateCot() ? 'block' : 'none';
+  document.getElementById('sidebarFooterTicket').style.display = (currentUser.rol === 'facturacion' || currentUser.rol === 'administrador') ? 'block' : 'none';
   listenEmpresas();
   listenCotizaciones();
   loadConfig();
@@ -948,7 +1033,7 @@ function buildCotCard(c){
         ${c.facturaUrl ? '<span title="Tiene factura adjunta" style="font-size:12px;">🧾</span>' : ''}
       </span>
     </div>
-    <div class="cliente">${escapeHtml(c.cliente||'Sin cliente')}</div>
+    <div class="cliente">${escapeHtml(c.cliente||'Sin cliente')}${c.esTicketDirecto ? ' <span title="Factura directa, sin cotización" style="font-size:10px; color:var(--indigo); font-family:JetBrains Mono;">🎫 DIRECTO</span>' : ''}</div>
     <div class="desc">${escapeHtml(c.descripcion||'')}</div>
     <div class="bottom-row">
       ${currentUser.rol === 'facturacion' ? '<span></span>' : `<span class="valor mono">$${fmtNum(c.valor)}</span>`}
@@ -967,14 +1052,21 @@ function canCreateCot(){
 }
 function canEditEstado(currentEstado){
   // proyecmec: solo sube, no mueve el kanban
+  // aprobacion (Milena): aprueba/rechaza en revisión, y pasa aprobadas a facturación
   // facturacion (Andrea): solo mueve de "En facturación" a "Facturada". Nada de aprobaciones.
-  // administrador: todo, incluidas las aprobaciones/rechazos
+  // administrador: todo
   if(currentUser.rol === 'administrador') return true;
+  if(currentUser.rol === 'aprobacion') return currentEstado === 'En revisión' || currentEstado === 'Aprobada';
   if(currentUser.rol === 'facturacion') return currentEstado === 'En facturación';
   return false;
 }
 function allowedEstadosFor(current){
   if(currentUser.rol === 'administrador') return ESTADOS;
+  if(currentUser.rol === 'aprobacion'){
+    if(current === 'En revisión') return ['En revisión','Aprobada','Rechazada'];
+    if(current === 'Aprobada') return ['Aprobada','En facturación'];
+    return [current];
+  }
   if(currentUser.rol === 'facturacion') return current === 'En facturación' ? ['En facturación','Facturada'] : [current];
   return [current];
 }
@@ -997,36 +1089,175 @@ async function moveCotizacionEstado(cotId, nuevoEstado){
       return;
     }
   }
+  if(GATE_CONFIG[nuevoEstado] && !cot[GATE_CONFIG[nuevoEstado].flag]){
+    showToast(`Primero debes notificar por WhatsApp este cambio. Ábrela para notificar.`);
+    return;
+  }
   const historial = cot.historial || [];
   historial.push({ estado: nuevoEstado, fecha: new Date().toISOString(), usuario: currentUser.nombre });
   await updateDoc(doc(db,'cotizaciones', cotId), { estado: nuevoEstado, historial });
   showToast(`Movida a "${nuevoEstado}"`);
+}
 
-  if(nuevoEstado === 'Aprobada'){
-    showNotifyToast(`Cotización ${cot.consecutivo} aprobada.`, () => notifyProyecmec(cot, 'aprobada'));
+function sendWhatsAppMulti(numeros, mensaje){
+  const validos = numeros.filter(n => !!n);
+  if(validos.length === 0){
+    showToast('No hay números configurados. Ve a Configuración.');
+    return;
+  }
+  validos.forEach(n => {
+    const url = `https://wa.me/${n}?text=${encodeURIComponent(mensaje)}`;
+    window.open(url, '_blank');
+  });
+}
+
+function notifyAprobada(cot){
+  const mensaje = `Se aprobó la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}, valor $${fmtNum(cot.valor)}. Queda lista para pasar a facturación.`;
+  sendWhatsAppMulti([configGeneral.telefonoProyecmec], mensaje);
+}
+
+function notifyRechazada(cot){
+  const mensaje = `Se rechazó la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}.`;
+  sendWhatsAppMulti([configGeneral.telefonoProyecmec], mensaje);
+}
+
+function notifyEnFacturacion(cot){
+  const mensaje = `La cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}, ya está en facturación. Por favor procesar.`;
+  sendWhatsAppMulti([configGeneral.telefonoAndrea, configGeneral.telefonoMilena], mensaje);
+}
+
+function notifyFacturada(cot){
+  const mensaje = `Ya quedó lista la factura de la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}.`;
+  sendWhatsAppMulti([configGeneral.telefonoProyecmec, configGeneral.telefonoMilena], mensaje);
+}
+
+const GATE_CONFIG = {
+  'Aprobada':       { flag: 'notifAprobadaEnviada',       label: 'Notificar por WhatsApp que fue aprobada',       fn: notifyAprobada },
+  'Rechazada':      { flag: 'notifRechazadaEnviada',      label: 'Notificar por WhatsApp que fue rechazada',      fn: notifyRechazada },
+  'En facturación': { flag: 'notifEnFacturacionEnviada',  label: 'Notificar por WhatsApp que pasó a facturación', fn: notifyEnFacturacion }
+};
+
+window.handleEstadoGate = function(){
+  const nuevoEstado = document.getElementById('cotEstado').value;
+  const gateBlock = document.getElementById('estadoGateWrap');
+  const okMsg = document.getElementById('estadoGateOkMsg');
+  const cExisting = editingCotId ? cotizaciones.find(x=>x.id===editingCotId) : null;
+  const cfg = GATE_CONFIG[nuevoEstado];
+
+  if(!cfg || !cExisting || cExisting.estado === nuevoEstado){
+    gateBlock.style.display = 'none';
+    okMsg.style.display = 'none';
+    return;
+  }
+  const yaNotificado = !!(cExisting[cfg.flag] || gateNotifState[nuevoEstado]);
+  if(yaNotificado){
+    gateBlock.style.display = 'none';
+    okMsg.style.display = 'block';
+    okMsg.textContent = '✓ Ya se notificó este cambio por WhatsApp.';
+  } else {
+    gateBlock.style.display = 'block';
+    okMsg.style.display = 'none';
+    document.getElementById('estadoGateBtn').textContent = cfg.label;
   }
 }
 
-function notifyProyecmec(cot, tipo){
-  if(!configGeneral.telefonoProyecmec){
-    showToast('No hay número de Proyecmec/Administrador configurado. Ve a Configuración.');
-    return;
-  }
-  let mensaje;
-  if(tipo === 'aprobada'){
-    mensaje = `Facturación aprobó la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}, valor $${fmtNum(cot.valor)}. Queda lista para pasar a facturación.`;
-  } else {
-    mensaje = `Ya quedó lista la factura de la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}.`;
-  }
-  const url = `https://wa.me/${configGeneral.telefonoProyecmec}?text=${encodeURIComponent(mensaje)}`;
-  window.open(url, '_blank');
+window.notificarEstadoGate = async function(){
+  if(!editingCotId) return;
+  const nuevoEstado = document.getElementById('cotEstado').value;
+  const cfg = GATE_CONFIG[nuevoEstado];
+  if(!cfg) return;
+  const c = cotizaciones.find(x=>x.id===editingCotId);
+  if(!c) return;
+  cfg.fn(c);
+  gateNotifState[nuevoEstado] = true;
+  try{
+    await updateDoc(doc(db,'cotizaciones', editingCotId), { [cfg.flag]: true });
+  }catch(e){ console.error(e); }
+  handleEstadoGate();
+  showToast('Notificación enviada. Ya puedes guardar el cambio.');
 }
 
 /* ============================================================
    MODAL COTIZACIÓN
    ============================================================ */
+let ticketNotificado = false;
+
+window.openTicketModal = function(){
+  ticketNotificado = false;
+  const empSelect = document.getElementById('ticketEmpresa');
+  empSelect.innerHTML = empresas.filter(e=>e.activa!==false).map(e => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('');
+  document.getElementById('ticketCliente').value = '';
+  document.getElementById('ticketDescripcion').value = '';
+  document.getElementById('ticketFactura').value = '';
+  document.getElementById('ticketFactura').disabled = true;
+  document.getElementById('ticketNotifyBlock').style.display = 'block';
+  document.getElementById('ticketNotifiedMsg').style.display = 'none';
+  document.getElementById('ticketModalOverlay').classList.add('active');
+}
+window.closeTicketModal = function(){
+  document.getElementById('ticketModalOverlay').classList.remove('active');
+}
+
+window.notificarTicketDirecto = function(){
+  const empresaId = document.getElementById('ticketEmpresa').value;
+  const emp = empresas.find(e=>e.id===empresaId);
+  const cliente = document.getElementById('ticketCliente').value.trim();
+  if(!empresaId || !cliente){ showToast('Completa empresa y cliente antes de notificar.'); return; }
+  if(!configGeneral.telefonoProyecmec && !configGeneral.telefonoMilena){
+    showToast('No hay números configurados. Ve a Configuración.');
+    return;
+  }
+  const mensaje = `Ya quedó lista una factura directa (${emp?.nombre||''}), cliente ${cliente}.`;
+  sendWhatsAppMulti([configGeneral.telefonoProyecmec, configGeneral.telefonoMilena], mensaje);
+  ticketNotificado = true;
+  document.getElementById('ticketNotifyBlock').style.display = 'none';
+  document.getElementById('ticketNotifiedMsg').style.display = 'block';
+  document.getElementById('ticketFactura').disabled = false;
+  showToast('Notificación enviada. Ya puedes subir la factura.');
+}
+
+window.saveTicketDirecto = async function(){
+  const empresaId = document.getElementById('ticketEmpresa').value;
+  const emp = empresas.find(e=>e.id===empresaId);
+  const cliente = document.getElementById('ticketCliente').value.trim();
+  const descripcion = document.getElementById('ticketDescripcion').value.trim();
+  const facturaFile = document.getElementById('ticketFactura').files[0] || null;
+
+  if(!empresaId){ showToast('Selecciona una empresa.'); return; }
+  if(!cliente){ showToast('Ingresa el cliente.'); return; }
+  if(!ticketNotificado){ showToast('Primero debes notificar por WhatsApp.'); return; }
+  if(!facturaFile){ showToast('Debes subir el archivo de la factura.'); return; }
+
+  showToast('Subiendo factura...');
+  let facturaUrl, facturaNombre;
+  try{
+    const path = `facturas/${empresaId}/${Date.now()}_${facturaFile.name}`;
+    const fileRef = ref(storage, path);
+    await uploadBytes(fileRef, facturaFile);
+    facturaUrl = await getDownloadURL(fileRef);
+    facturaNombre = facturaFile.name;
+  }catch(e){
+    console.error(e);
+    showToast('No se pudo subir la factura. Revisa Firebase Storage.');
+    return;
+  }
+
+  const consecutivo = 'TCK-' + String(cotizaciones.filter(c=>c.esTicketDirecto).length + 1).padStart(4,'0');
+  const nowMs = Date.now();
+  await addDoc(collection(db,'cotizaciones'), {
+    consecutivo, empresaId, empresaNombre: emp?.nombre || '',
+    cliente, descripcion, valor: 0, estado: 'Facturada',
+    historial: [{ estado: 'Facturada', fecha: new Date().toISOString(), usuario: currentUser.nombre }],
+    creadoPor: currentUser.nombre, fechaCreacion: new Date().toISOString(), fechaCreacionMs: nowMs,
+    facturaUrl, facturaNombre, facturaNotificada: true, esTicketDirecto: true
+  });
+  showToast('Factura directa guardada.');
+  closeTicketModal();
+}
+
 window.openCotizacionModal = function(cotId, presetEmpresaId){
   editingCotId = cotId || null;
+  gateNotifState = {};
   const overlay = document.getElementById('cotModalOverlay');
   const title = document.getElementById('cotModalTitle');
   const selloWrap = document.getElementById('cotSelloWrap');
@@ -1036,6 +1267,10 @@ window.openCotizacionModal = function(cotId, presetEmpresaId){
   const empSelect = document.getElementById('cotEmpresa');
   empSelect.innerHTML = empresas.filter(e=>e.activa!==false).map(e => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('');
   document.getElementById('cotValorFieldWrap').style.display = currentUser.rol === 'facturacion' ? 'none' : 'block';
+  document.getElementById('cotCliente').disabled = currentUser.rol === 'facturacion';
+  document.getElementById('cotDescripcion').disabled = currentUser.rol === 'facturacion';
+  document.getElementById('estadoGateWrap').style.display = 'none';
+  document.getElementById('estadoGateOkMsg').style.display = 'none';
 
   if(cotId){
     const c = cotizaciones.find(x=>x.id===cotId);
@@ -1051,6 +1286,7 @@ window.openCotizacionModal = function(cotId, presetEmpresaId){
     const editEstadoOptions = allowedEstadosFor(c.estado);
     estadoSel.innerHTML = editEstadoOptions.map(es=>`<option ${es===c.estado?'selected':''}>${es}</option>`).join('');
     estadoSel.disabled = editEstadoOptions.length <= 1;
+    handleEstadoGate();
     selloWrap.style.display = 'block';
     document.getElementById('cotSello').textContent = c.estado;
     document.getElementById('cotSello').dataset.estado = c.estado;
@@ -1078,6 +1314,13 @@ window.openCotizacionModal = function(cotId, presetEmpresaId){
     document.getElementById('facturaNotifyBlock').style.display = yaNotificada ? 'none' : 'block';
     document.getElementById('facturaNotifiedMsg').style.display = yaNotificada ? 'block' : 'none';
     document.getElementById('cotFactura').disabled = currentUser.rol === 'administrador' ? false : !yaNotificada;
+
+    const pagoWrap = document.getElementById('pagoControlWrap');
+    pagoWrap.style.display = c.estado === 'Facturada' ? 'block' : 'none';
+    document.getElementById('pagoAbono').value = c.abonoValor || '';
+    document.getElementById('pagoSaldo').value = c.saldoValor || '';
+    document.getElementById('pagoCancelada').checked = !!c.pagoCancelado;
+    togglePagoCancelada();
   } else {
     title.textContent = 'Nueva cotización';
     document.getElementById('cotConsecutivo').value = '';
@@ -1101,6 +1344,7 @@ window.openCotizacionModal = function(cotId, presetEmpresaId){
     document.getElementById('facturaFieldWrap').style.display = 'none';
     document.getElementById('cotFactura').value = '';
     document.getElementById('cotFacturaActual').innerHTML = '';
+    document.getElementById('pagoControlWrap').style.display = 'none';
   }
   overlay.classList.add('active');
 }
@@ -1144,6 +1388,14 @@ window.saveCotizacion = async function(){
       return;
     }
   }
+  if(GATE_CONFIG[estado] && cExisting && cExisting.estado !== estado){
+    const cfg = GATE_CONFIG[estado];
+    const yaNotificado = !!(cExisting[cfg.flag] || gateNotifState[estado]);
+    if(!yaNotificado){
+      showToast('Primero debes notificar por WhatsApp este cambio de estado.');
+      return;
+    }
+  }
 
   let archivoData = {};
   if(archivoFile){
@@ -1180,7 +1432,8 @@ window.saveCotizacion = async function(){
   if(editingCotId){
     const c = cotizaciones.find(x=>x.id===editingCotId);
     const historial = c.historial || [];
-    if(estado !== c.estado){
+    const estadoCambio = estado !== c.estado;
+    if(estadoCambio){
       historial.push({ estado, fecha: new Date().toISOString(), usuario: currentUser.nombre });
     }
     await updateDoc(doc(db,'cotizaciones', editingCotId), {
@@ -1228,11 +1481,11 @@ window.notificarFacturaLista = async function(){
   if(!editingCotId) return;
   const c = cotizaciones.find(x=>x.id===editingCotId);
   if(!c) return;
-  if(!configGeneral.telefonoProyecmec){
-    showToast('No hay número de Proyecmec/Administrador configurado. Ve a Configuración.');
+  if(!configGeneral.telefonoProyecmec && !configGeneral.telefonoMilena){
+    showToast('No hay números configurados. Ve a Configuración.');
     return;
   }
-  notifyProyecmec(c, 'facturada');
+  notifyFacturada(c);
   try{
     await updateDoc(doc(db,'cotizaciones', editingCotId), {
       facturaNotificada: true,
@@ -1248,6 +1501,38 @@ window.notificarFacturaLista = async function(){
   document.getElementById('facturaNotifiedMsg').style.display = 'block';
   document.getElementById('cotFactura').disabled = false;
   showToast('Notificación enviada. Ya puedes subir la factura.');
+}
+
+/* ============================================================
+   CONTROL DE PAGO (Abono / Saldo pendiente / Cancelada en su totalidad)
+   Disponible para los 3 roles cuando la cotización está Facturada.
+   ============================================================ */
+window.togglePagoCancelada = function(){
+  const cancelada = document.getElementById('pagoCancelada').checked;
+  const abono = document.getElementById('pagoAbono');
+  const saldo = document.getElementById('pagoSaldo');
+  abono.disabled = cancelada;
+  saldo.disabled = cancelada;
+  if(cancelada){
+    abono.value = '';
+    saldo.value = '';
+  }
+}
+
+window.savePagoControl = async function(){
+  if(!editingCotId) return;
+  const cancelada = document.getElementById('pagoCancelada').checked;
+  const abonoValor = cancelada ? 0 : (Number(document.getElementById('pagoAbono').value) || 0);
+  const saldoValor = cancelada ? 0 : (Number(document.getElementById('pagoSaldo').value) || 0);
+  try{
+    await updateDoc(doc(db,'cotizaciones', editingCotId), {
+      abonoValor, saldoValor, pagoCancelado: cancelada
+    });
+    showToast('Control de pago guardado.');
+  }catch(e){
+    console.error(e);
+    showToast('No se pudo guardar el control de pago.');
+  }
 }
 
 
@@ -1354,13 +1639,19 @@ window.closeUserModal = function(){ document.getElementById('userModalOverlay').
    ============================================================ */
 window.openConfigAdmin = function(){
   document.getElementById('configTelefonoProyecmec').value = configGeneral.telefonoProyecmec || '';
+  document.getElementById('configTelefonoAndrea').value = configGeneral.telefonoAndrea || '';
+  document.getElementById('configTelefonoMilena').value = configGeneral.telefonoMilena || '';
   document.getElementById('configModalOverlay').classList.add('active');
 }
 window.closeConfigModal = function(){ document.getElementById('configModalOverlay').classList.remove('active'); }
 window.saveConfig = async function(){
   const telefonoProyecmec = document.getElementById('configTelefonoProyecmec').value.trim().replace(/[^0-9]/g,'');
-  await setDoc(doc(db,'config','general'), { telefonoProyecmec }, { merge: true });
+  const telefonoAndrea = document.getElementById('configTelefonoAndrea').value.trim().replace(/[^0-9]/g,'');
+  const telefonoMilena = document.getElementById('configTelefonoMilena').value.trim().replace(/[^0-9]/g,'');
+  await setDoc(doc(db,'config','general'), { telefonoProyecmec, telefonoAndrea, telefonoMilena }, { merge: true });
   configGeneral.telefonoProyecmec = telefonoProyecmec;
+  configGeneral.telefonoAndrea = telefonoAndrea;
+  configGeneral.telefonoMilena = telefonoMilena;
   showToast('Configuración guardada.');
   closeConfigModal();
 }
