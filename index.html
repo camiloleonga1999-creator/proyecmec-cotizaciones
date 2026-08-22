@@ -263,6 +263,11 @@
   .search-result-item .meta{ display:flex; align-items:center; gap:10px; flex-shrink:0; }
 
   .empty-state{ text-align:center; padding:60px 20px; color:var(--ink-faint); }
+  .cxc-thumb{ width:70px; height:70px; object-fit:cover; border-radius:4px; border:1px solid var(--line); cursor:pointer; }
+  .cxc-card{ background:var(--panel); border:1px solid var(--line); padding:16px; margin-bottom:14px; }
+  .cxc-card .cxc-thumbs{ display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
+  .cxc-card .cxc-meta{ display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:var(--ink-dim); margin-top:8px; }
+  .cxc-card .cxc-meta b{ color:var(--ink); font-family:'JetBrains Mono'; }
   .empty-state .big{ font-size:40px; margin-bottom:10px; }
 
   /* modal */
@@ -363,6 +368,8 @@
         <div class="nav-item" onclick="openEmpresasAdmin()"><div class="nav-item-row"><span class="txt">Gestionar empresas</span></div></div>
         <div class="nav-item" onclick="openUsuariosAdmin()"><div class="nav-item-row"><span class="txt">Usuarios</span></div></div>
         <div class="nav-item" onclick="openConfigAdmin()"><div class="nav-item-row"><span class="txt">Configuración</span></div></div>
+        <div class="nav-item" id="navCXC" onclick="goCXC()"><div class="nav-item-row"><span class="txt">Cuentas por cobrar</span></div></div>
+        <div class="nav-item" id="navCXP" onclick="goCXP()"><div class="nav-item-row"><span class="txt">Cuentas por pagar</span></div></div>
       </div>
     </div>
     <div class="sidebar-footer" id="sidebarFooterNueva">
@@ -424,8 +431,8 @@
         </div>
       </div>
       <div id="estadoGateWrap" style="display:none; margin-bottom:14px;">
-        <button class="btn-teal btn btn-block" id="estadoGateBtn" onclick="notificarEstadoGate()"></button>
-        <div style="font-size:11px; color:var(--ink-faint); margin-top:6px;">Debes notificar antes de poder guardar este cambio de estado.</div>
+        <div id="estadoGateBtns" style="display:flex; flex-direction:column; gap:8px;"></div>
+        <div style="font-size:11px; color:var(--ink-faint); margin-top:6px;">Debes notificar a cada persona (un clic por cada una) antes de poder guardar este cambio de estado.</div>
       </div>
       <div id="estadoGateOkMsg" style="display:none; font-size:12px; color:var(--green); margin-bottom:14px;"></div>
       <div class="field">
@@ -436,12 +443,16 @@
       <div class="field" id="facturaFieldWrap" style="display:none;">
         <label>Factura <span style="color:var(--rust);">(obligatorio para marcar Facturada)</span></label>
         <div id="facturaNotifyBlock" style="margin-bottom:10px;">
-          <button class="btn-teal btn btn-block" id="cotNotificarFacturaBtn" onclick="notificarFacturaLista()">Notificar por WhatsApp que la factura está lista</button>
-          <div style="font-size:11px; color:var(--ink-faint); margin-top:6px;">Debes notificar antes de poder subir el archivo y marcar como Facturada.</div>
+          <div id="facturaNotifyBtns" style="display:flex; flex-direction:column; gap:8px;"></div>
+          <div style="font-size:11px; color:var(--ink-faint); margin-top:6px;">Debes notificar a cada persona (un clic por cada una) antes de poder subir el archivo y marcar como Facturada.</div>
         </div>
         <div id="facturaNotifiedMsg" style="display:none; font-size:12px; color:var(--green); margin-bottom:8px;">✓ Ya notificaste que la factura está lista.</div>
         <input type="file" id="cotFactura" accept=".pdf,.jpg,.jpeg,.png,.webp">
         <div id="cotFacturaActual" style="margin-top:8px; font-size:12px;"></div>
+      </div>
+      <div class="field" id="facturaViewOnlyWrap" style="display:none;">
+        <label>Factura</label>
+        <div id="facturaViewOnlyContent" style="font-size:13px;"></div>
       </div>
       <div id="pagoControlWrap" style="display:none;">
         <label style="display:block; font-size:11px; text-transform:uppercase; letter-spacing:0.1em; color:var(--ink-dim); margin:16px 0 8px; font-weight:600;">Control de pago</label>
@@ -488,13 +499,17 @@
       </div>
       <div class="row2">
         <div class="field">
+          <label>N° de factura / consecutivo</label>
+          <input type="text" id="ticketConsecutivo" class="mono" placeholder="Ej: FAC-0001">
+        </div>
+        <div class="field">
           <label>Empresa</label>
           <select id="ticketEmpresa"></select>
         </div>
-        <div class="field">
-          <label>Cliente</label>
-          <input type="text" id="ticketCliente" placeholder="Nombre del cliente">
-        </div>
+      </div>
+      <div class="field">
+        <label>Cliente</label>
+        <input type="text" id="ticketCliente" placeholder="Nombre del cliente">
       </div>
       <div class="field">
         <label>Descripción (opcional)</label>
@@ -503,8 +518,8 @@
       <div class="field">
         <label>Factura <span style="color:var(--rust);">(obligatorio)</span></label>
         <div id="ticketNotifyBlock" style="margin-bottom:10px;">
-          <button class="btn-teal btn btn-block" onclick="notificarTicketDirecto()">Notificar por WhatsApp que la factura está lista</button>
-          <div style="font-size:11px; color:var(--ink-faint); margin-top:6px;">Debes notificar antes de poder subir el archivo y guardar.</div>
+          <div id="ticketNotifyBtns" style="display:flex; flex-direction:column; gap:8px;"></div>
+          <div style="font-size:11px; color:var(--ink-faint); margin-top:6px;">Debes notificar a cada persona (un clic por cada una) antes de poder subir el archivo y guardar.</div>
         </div>
         <div id="ticketNotifiedMsg" style="display:none; font-size:12px; color:var(--green); margin-bottom:8px;">✓ Ya notificaste que la factura está lista.</div>
         <input type="file" id="ticketFactura" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled>
@@ -513,6 +528,136 @@
     <div class="modal-footer">
       <button class="btn-outline btn" onclick="closeTicketModal()">Cancelar</button>
       <button class="btn" onclick="saveTicketDirecto()">Guardar factura</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: Cuentas por cobrar (arreglo) ============ -->
+<div class="modal-overlay" id="cxcModalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="cxcModalTitle">Nuevo arreglo</h3>
+      <button class="modal-close" onclick="closeCxcModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Empresa</label>
+        <select id="cxcEmpresa"></select>
+      </div>
+      <div class="field">
+        <label>Descripción del trabajo realizado</label>
+        <textarea id="cxcDescripcion" rows="3" placeholder="Descripción..."></textarea>
+      </div>
+      <div class="field">
+        <label>Imágenes del trabajo</label>
+        <input type="file" id="cxcImagenes" accept="image/*" multiple>
+        <div id="cxcImagenesActuales" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;"></div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Valor</label>
+          <input type="number" id="cxcValor" class="mono" placeholder="0">
+        </div>
+        <div class="field">
+          <label>Abono</label>
+          <input type="number" id="cxcAbono" class="mono" placeholder="0">
+        </div>
+      </div>
+      <div class="field">
+        <label>Saldo pendiente</label>
+        <input type="number" id="cxcSaldo" class="mono" placeholder="0">
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink); margin:4px 0 12px; cursor:pointer;">
+        <input type="checkbox" id="cxcCancelado" onchange="toggleCxcCancelado()" style="width:16px; height:16px;">
+        Cancelada en su totalidad
+      </label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline btn" id="cxcDeleteBtn" onclick="deleteCxc()" style="margin-right:auto; display:none;">Eliminar</button>
+      <button class="btn-outline btn" onclick="closeCxcModal()">Cancelar</button>
+      <button class="btn" onclick="saveCxc()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: Proveedores admin ============ -->
+<div class="modal-overlay" id="provModalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Gestionar proveedores</h3>
+      <button class="modal-close" onclick="closeProvModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="proveedoresAdminList" style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;"></div>
+      <hr style="border:none; border-top:1px solid var(--line); margin:18px 0;">
+      <h4 style="font-size:15px; margin-bottom:12px; color:var(--ink-dim);">Agregar proveedor</h4>
+      <div class="row2">
+        <div class="field">
+          <label>Nombre</label>
+          <input type="text" id="newProvNombre" placeholder="Nombre del proveedor">
+        </div>
+        <div class="field">
+          <label>NIT</label>
+          <input type="text" id="newProvNit" placeholder="NIT (opcional)">
+        </div>
+      </div>
+      <div class="field">
+        <label>Contacto</label>
+        <input type="text" id="newProvContacto" placeholder="Nombre / teléfono (opcional)">
+      </div>
+      <div class="field">
+        <label>Color</label>
+        <div class="color-swatches" id="provColorSwatches"></div>
+      </div>
+      <button class="btn btn-block" onclick="addProveedor()">Agregar proveedor</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: Cuentas por pagar (arreglo/gasto) ============ -->
+<div class="modal-overlay" id="cxpModalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="cxpModalTitle">Nuevo registro</h3>
+      <button class="modal-close" onclick="closeCxpModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Proveedor</label>
+        <select id="cxpProveedor"></select>
+      </div>
+      <div class="field">
+        <label>Descripción</label>
+        <textarea id="cxpDescripcion" rows="3" placeholder="Descripción..."></textarea>
+      </div>
+      <div class="field">
+        <label>Imágenes / soportes</label>
+        <input type="file" id="cxpImagenes" accept="image/*" multiple>
+        <div id="cxpImagenesActuales" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;"></div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Valor</label>
+          <input type="number" id="cxpValor" class="mono" placeholder="0">
+        </div>
+        <div class="field">
+          <label>Abono</label>
+          <input type="number" id="cxpAbono" class="mono" placeholder="0">
+        </div>
+      </div>
+      <div class="field">
+        <label>Saldo pendiente</label>
+        <input type="number" id="cxpSaldo" class="mono" placeholder="0">
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink); margin:4px 0 12px; cursor:pointer;">
+        <input type="checkbox" id="cxpCancelado" onchange="toggleCxpCancelado()" style="width:16px; height:16px;">
+        Cancelada en su totalidad
+      </label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline btn" id="cxpDeleteBtn" onclick="deleteCxp()" style="margin-right:auto; display:none;">Eliminar</button>
+      <button class="btn-outline btn" onclick="closeCxpModal()">Cancelar</button>
+      <button class="btn" onclick="saveCxp()">Guardar</button>
     </div>
   </div>
 </div>
@@ -605,11 +750,11 @@
     </div>
     <div class="modal-body">
       <div class="field">
-        <label>WhatsApp de Fernando (Proyecmec / Administrador)</label>
+        <label>WhatsApp de Fernando (Administrador)</label>
         <input type="text" id="configTelefonoProyecmec" placeholder="573001234567">
       </div>
       <div style="font-size:12px; color:var(--ink-dim); line-height:1.5; margin-top:-6px; margin-bottom:16px;">
-        Recibe la notificación cuando una cotización queda "Facturada".
+        Recibe notificación cuando se Aprueba/Rechaza una cotización, y cuando queda "Facturada".
       </div>
       <div class="field">
         <label>WhatsApp de Andrea (Facturación)</label>
@@ -619,7 +764,7 @@
         Recibe la notificación cuando una cotización pasa a "En facturación".
       </div>
       <div class="field">
-        <label>WhatsApp de Milena</label>
+        <label>WhatsApp de Milena (Proyecmec)</label>
         <input type="text" id="configTelefonoMilena" placeholder="573001234567">
       </div>
       <div style="font-size:12px; color:var(--ink-dim); line-height:1.5; margin-top:-6px; margin-bottom:16px;">
@@ -694,9 +839,15 @@ let currentUser = null;      // { username, nombre, rol }
 let empresas = [];           // [{id, nombre, nit, contacto, color, activa}]
 let cotizaciones = [];       // [{id, consecutivo, empresaId, empresaNombre, cliente, descripcion, valor, estado, historial, creadoPor, fechaCreacion}]
 let usuarios = [];
+let cuentasCobrar = [];      // [{id, empresaId, empresaNombre, descripcion, imagenes:[{url,nombre}], valor, abono, saldo, cancelado, creadoPor, fecha, fechaMs}]
+let proveedores = [];        // [{id, nombre, nit, contacto, color, activa}] -- independiente de "empresas"
+let cuentasPagar = [];       // [{id, proveedorId, proveedorNombre, descripcion, imagenes, valor, abono, saldo, cancelado, creadoPor, fecha, fechaMs}]
 let currentView = { type: "dashboard", empresaId: null };
 let editingCotId = null;
+let editingCxcId = null;
+let editingCxpId = null;
 let selectedColor = "#f2a93b";
+let provSelectedColor = "#f2a93b";
 let gateNotifState = {};
 
 const PALETTE = ["#f2a93b","#3fa7a2","#4caf6d","#c1483a","#8b7fd6","#e0895f","#5aa9e6","#d64f8a"];
@@ -757,6 +908,7 @@ function startApp(){
   listenEmpresas();
   listenCotizaciones();
   loadConfig();
+  if(currentUser.rol === 'administrador'){ listenCuentasCobrar(); listenProveedores(); listenCuentasPagar(); }
 }
 
 async function loadConfig(){
@@ -797,12 +949,44 @@ function listenUsuarios(){
   });
 }
 
+function listenCuentasCobrar(){
+  onSnapshot(collection(db,'cuentasPorCobrar'), (snap) => {
+    cuentasCobrar = [];
+    snap.forEach(d => cuentasCobrar.push({ id:d.id, ...d.data() }));
+    cuentasCobrar.sort((a,b)=> (b.fechaMs||0) - (a.fechaMs||0));
+    if(currentView.type === 'cxc' || currentView.type === 'cxcEmpresa') renderMain();
+  });
+}
+
+function listenProveedores(){
+  onSnapshot(collection(db,'proveedores'), (snap) => {
+    proveedores = [];
+    snap.forEach(d => proveedores.push({ id:d.id, ...d.data() }));
+    proveedores.sort((a,b)=> (a.nombre||"").localeCompare(b.nombre||""));
+    if(currentView.type === 'cxp' || currentView.type === 'cxpProveedor') renderMain();
+    renderProveedoresAdminList();
+  });
+}
+
+function listenCuentasPagar(){
+  onSnapshot(collection(db,'cuentasPorPagar'), (snap) => {
+    cuentasPagar = [];
+    snap.forEach(d => cuentasPagar.push({ id:d.id, ...d.data() }));
+    cuentasPagar.sort((a,b)=> (b.fechaMs||0) - (a.fechaMs||0));
+    if(currentView.type === 'cxp' || currentView.type === 'cxpProveedor') renderMain();
+  });
+}
+
 /* ============================================================
    NAVEGACIÓN
    ============================================================ */
 window.goDashboard = function(){ currentView = { type:'dashboard', empresaId:null }; renderMain(); highlightNav(); }
 window.goBuscar = function(){ currentView = { type:'buscar', empresaId:null }; renderMain(); highlightNav(); }
 window.goEmpresa = function(id){ currentView = { type:'empresa', empresaId:id }; renderMain(); highlightNav(); }
+window.goCXC = function(){ currentView = { type:'cxc', empresaId:null }; renderMain(); highlightNav(); }
+window.goCXCEmpresa = function(id){ currentView = { type:'cxcEmpresa', empresaId:id }; renderMain(); highlightNav(); }
+window.goCXP = function(){ currentView = { type:'cxp', proveedorId:null }; renderMain(); highlightNav(); }
+window.goCXPProveedor = function(id){ currentView = { type:'cxpProveedor', proveedorId:id }; renderMain(); highlightNav(); }
 
 function highlightNav(){
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -810,6 +994,14 @@ function highlightNav(){
   if(currentView.type === 'buscar') document.getElementById('navBuscar').classList.add('active');
   if(currentView.type === 'empresa'){
     const el = document.getElementById('navEmp_' + currentView.empresaId);
+    if(el) el.classList.add('active');
+  }
+  if(currentView.type === 'cxc' || currentView.type === 'cxcEmpresa'){
+    const el = document.getElementById('navCXC');
+    if(el) el.classList.add('active');
+  }
+  if(currentView.type === 'cxp' || currentView.type === 'cxpProveedor'){
+    const el = document.getElementById('navCXP');
     if(el) el.classList.add('active');
   }
 }
@@ -842,6 +1034,10 @@ function renderMain(){
   if(currentView.type === 'dashboard'){ renderDashboard(main); return; }
   if(currentView.type === 'buscar'){ renderBuscar(main); return; }
   if(currentView.type === 'empresa'){ renderEmpresaView(main); return; }
+  if(currentView.type === 'cxc'){ renderCxcList(main); return; }
+  if(currentView.type === 'cxcEmpresa'){ renderCxcEmpresa(main); return; }
+  if(currentView.type === 'cxp'){ renderCxpList(main); return; }
+  if(currentView.type === 'cxpProveedor'){ renderCxpProveedor(main); return; }
 }
 
 function renderDashboard(main){
@@ -993,6 +1189,154 @@ function renderEmpresaView(main){
   renderKanban(cots);
 }
 
+function renderCxcList(main){
+  main.innerHTML = `
+    <div class="page-header">
+      <div><h2>Cuentas por cobrar</h2><div class="sub">Registro de arreglos y su cobro, por empresa — aparte de cotizaciones y facturación</div></div>
+    </div>
+    <div class="empresas-grid" id="cxcEmpresasGrid"></div>
+  `;
+  const grid = document.getElementById('cxcEmpresasGrid');
+  empresas.forEach(e => {
+    const arreglos = cuentasCobrar.filter(x => x.empresaId === e.id);
+    const totalValor = arreglos.reduce((s,x)=>s+(Number(x.valor)||0),0);
+    const totalSaldo = arreglos.filter(x=>!x.cancelado).reduce((s,x)=>s+(Number(x.saldo)||0),0);
+    const card = document.createElement('div');
+    card.className = 'empresa-card' + (e.activa === false ? ' inactiva' : '');
+    card.onclick = () => goCXCEmpresa(e.id);
+    card.innerHTML = `
+      <div class="stripe" style="background:${e.color||'#f2a93b'}"></div>
+      <h3>${escapeHtml(e.nombre)}</h3>
+      <div class="nit">${escapeHtml(e.nit||'Sin NIT registrado')}</div>
+      <div class="mini-stats">
+        <div><b>${arreglos.length}</b> arreglos</div>
+        <div><b class="mono">$${fmtNum(totalValor)}</b> total</div>
+        <div><b class="mono">$${fmtNum(totalSaldo)}</b> pendiente</div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderCxcEmpresa(main){
+  const emp = empresas.find(e=>e.id===currentView.empresaId);
+  if(!emp){ goCXC(); return; }
+  const arreglos = cuentasCobrar.filter(x => x.empresaId === emp.id);
+  main.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="empresa-tag" onclick="goCXC()" style="cursor:pointer;">← Cuentas por cobrar</div>
+        <h2>${escapeHtml(emp.nombre)}</h2>
+      </div>
+      <button class="btn btn-outline" onclick="openCxcModal(null, '${emp.id}')">+ Nuevo arreglo</button>
+    </div>
+    <div id="cxcListWrap"></div>
+  `;
+  const listWrap = document.getElementById('cxcListWrap');
+  if(arreglos.length === 0){
+    listWrap.innerHTML = '<div class="empty-state"><div class="big">∅</div>Todavía no hay arreglos registrados para esta empresa.</div>';
+    return;
+  }
+  arreglos.forEach(a => {
+    const card = document.createElement('div');
+    card.className = 'cxc-card';
+    const imgsHtml = (a.imagenes||[]).map(img => `<img class="cxc-thumb" src="${img.url}" onclick="window.open('${img.url}','_blank')">`).join('');
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <div style="flex:1;">${escapeHtml(a.descripcion||'Sin descripción')}</div>
+        ${a.cancelado ? '<span class="sello" data-estado="Facturada" style="color:var(--green); border-color:var(--green);">Pagado</span>' : ''}
+      </div>
+      <div class="cxc-thumbs">${imgsHtml}</div>
+      <div class="cxc-meta">
+        <div>Valor: <b>$${fmtNum(a.valor)}</b></div>
+        <div>Abono: <b>$${fmtNum(a.abono)}</b></div>
+        <div>Saldo: <b>$${fmtNum(a.cancelado ? 0 : a.saldo)}</b></div>
+        <div style="margin-left:auto;">
+          <button class="btn-outline btn btn-sm" onclick="openCxcModal('${a.id}')">Editar</button>
+        </div>
+      </div>
+    `;
+    listWrap.appendChild(card);
+  });
+}
+
+function renderCxpList(main){
+  main.innerHTML = `
+    <div class="page-header">
+      <div><h2>Cuentas por pagar</h2><div class="sub">Registro de gastos y pagos a proveedores — aparte de cotizaciones, facturación y cuentas por cobrar</div></div>
+      <button class="btn btn-outline" onclick="openProveedoresAdmin()">Gestionar proveedores</button>
+    </div>
+    <div class="empresas-grid" id="cxpProvGrid"></div>
+  `;
+  const grid = document.getElementById('cxpProvGrid');
+  if(proveedores.length === 0){
+    grid.innerHTML = '';
+    document.getElementById('mainContent').insertAdjacentHTML('beforeend', '<div class="empty-state"><div class="big">∅</div>Todavía no has agregado proveedores. Usa "Gestionar proveedores" para crear el primero.</div>');
+    return;
+  }
+  proveedores.forEach(p => {
+    const registros = cuentasPagar.filter(x => x.proveedorId === p.id);
+    const totalValor = registros.reduce((s,x)=>s+(Number(x.valor)||0),0);
+    const totalSaldo = registros.filter(x=>!x.cancelado).reduce((s,x)=>s+(Number(x.saldo)||0),0);
+    const card = document.createElement('div');
+    card.className = 'empresa-card' + (p.activa === false ? ' inactiva' : '');
+    card.onclick = () => goCXPProveedor(p.id);
+    card.innerHTML = `
+      <div class="stripe" style="background:${p.color||'#f2a93b'}"></div>
+      <h3>${escapeHtml(p.nombre)}</h3>
+      <div class="nit">${escapeHtml(p.nit||'Sin NIT registrado')}</div>
+      <div class="mini-stats">
+        <div><b>${registros.length}</b> registros</div>
+        <div><b class="mono">$${fmtNum(totalValor)}</b> total</div>
+        <div><b class="mono">$${fmtNum(totalSaldo)}</b> pendiente</div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderCxpProveedor(main){
+  const prov = proveedores.find(p=>p.id===currentView.proveedorId);
+  if(!prov){ goCXP(); return; }
+  const registros = cuentasPagar.filter(x => x.proveedorId === prov.id);
+  main.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="empresa-tag" onclick="goCXP()" style="cursor:pointer;">← Cuentas por pagar</div>
+        <h2>${escapeHtml(prov.nombre)}</h2>
+      </div>
+      <button class="btn btn-outline" onclick="openCxpModal(null, '${prov.id}')">+ Nuevo registro</button>
+    </div>
+    <div id="cxpListWrap"></div>
+  `;
+  const listWrap = document.getElementById('cxpListWrap');
+  if(registros.length === 0){
+    listWrap.innerHTML = '<div class="empty-state"><div class="big">∅</div>Todavía no hay registros para este proveedor.</div>';
+    return;
+  }
+  registros.forEach(a => {
+    const card = document.createElement('div');
+    card.className = 'cxc-card';
+    const imgsHtml = (a.imagenes||[]).map(img => `<img class="cxc-thumb" src="${img.url}" onclick="window.open('${img.url}','_blank')">`).join('');
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <div style="flex:1;">${escapeHtml(a.descripcion||'Sin descripción')}</div>
+        ${a.cancelado ? '<span class="sello" data-estado="Facturada" style="color:var(--green); border-color:var(--green);">Pagado</span>' : ''}
+      </div>
+      <div class="cxc-thumbs">${imgsHtml}</div>
+      <div class="cxc-meta">
+        <div>Valor: <b>$${fmtNum(a.valor)}</b></div>
+        <div>Abono: <b>$${fmtNum(a.abono)}</b></div>
+        <div>Saldo: <b>$${fmtNum(a.cancelado ? 0 : a.saldo)}</b></div>
+        <div style="margin-left:auto;">
+          <button class="btn-outline btn btn-sm" onclick="openCxpModal('${a.id}')">Editar</button>
+        </div>
+      </div>
+    `;
+    listWrap.appendChild(card);
+  });
+}
+
 function renderKanban(cots){
   const wrap = document.getElementById('kanbanWrap');
   wrap.innerHTML = '';
@@ -1051,12 +1395,13 @@ function canCreateCot(){
   return currentUser.rol === 'administrador' || currentUser.rol === 'proyecmec';
 }
 function canEditEstado(currentEstado){
-  // proyecmec: solo sube, no mueve el kanban
+  // proyecmec: sube cotizaciones y también puede aprobar/rechazar en revisión
   // aprobacion (Milena): aprueba/rechaza en revisión, y pasa aprobadas a facturación
   // facturacion (Andrea): solo mueve de "En facturación" a "Facturada". Nada de aprobaciones.
   // administrador: todo
   if(currentUser.rol === 'administrador') return true;
   if(currentUser.rol === 'aprobacion') return currentEstado === 'En revisión' || currentEstado === 'Aprobada';
+  if(currentUser.rol === 'proyecmec') return currentEstado === 'En revisión';
   if(currentUser.rol === 'facturacion') return currentEstado === 'En facturación';
   return false;
 }
@@ -1066,6 +1411,9 @@ function allowedEstadosFor(current){
     if(current === 'En revisión') return ['En revisión','Aprobada','Rechazada'];
     if(current === 'Aprobada') return ['Aprobada','En facturación'];
     return [current];
+  }
+  if(currentUser.rol === 'proyecmec'){
+    return current === 'En revisión' ? ['En revisión','Aprobada','Rechazada'] : [current];
   }
   if(currentUser.rol === 'facturacion') return current === 'En facturación' ? ['En facturación','Facturada'] : [current];
   return [current];
@@ -1111,31 +1459,67 @@ function sendWhatsAppMulti(numeros, mensaje){
   });
 }
 
-function notifyAprobada(cot){
-  const mensaje = `Se aprobó la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}, valor $${fmtNum(cot.valor)}. Queda lista para pasar a facturación.`;
-  sendWhatsAppMulti([configGeneral.telefonoProyecmec], mensaje);
+function notifyAprobadaMsg(cot){
+  return `Se aprobó la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}, valor $${fmtNum(cot.valor)}. Queda lista para pasar a facturación.`;
 }
-
-function notifyRechazada(cot){
-  const mensaje = `Se rechazó la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}.`;
-  sendWhatsAppMulti([configGeneral.telefonoProyecmec], mensaje);
+function notifyRechazadaMsg(cot){
+  return `Se rechazó la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}.`;
 }
-
-function notifyEnFacturacion(cot){
-  const mensaje = `La cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}, ya está en facturación. Por favor procesar.`;
-  sendWhatsAppMulti([configGeneral.telefonoAndrea, configGeneral.telefonoMilena], mensaje);
+function notifyEnFacturacionMsg(cot){
+  return `La cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}, ya está en facturación. Por favor procesar.`;
 }
-
-function notifyFacturada(cot){
-  const mensaje = `Ya quedó lista la factura de la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}.`;
-  sendWhatsAppMulti([configGeneral.telefonoProyecmec, configGeneral.telefonoMilena], mensaje);
+function notifyFacturadaMsg(cot){
+  return `Ya quedó lista la factura de la cotización ${cot.consecutivo} (${cot.empresaNombre}), cliente ${cot.cliente}.`;
 }
 
 const GATE_CONFIG = {
-  'Aprobada':       { flag: 'notifAprobadaEnviada',       label: 'Notificar por WhatsApp que fue aprobada',       fn: notifyAprobada },
-  'Rechazada':      { flag: 'notifRechazadaEnviada',      label: 'Notificar por WhatsApp que fue rechazada',      fn: notifyRechazada },
-  'En facturación': { flag: 'notifEnFacturacionEnviada',  label: 'Notificar por WhatsApp que pasó a facturación', fn: notifyEnFacturacion }
+  'Aprobada':       { flag: 'notifAprobadaEnviada',      recipients: () => [{label:'Fernando', tel:configGeneral.telefonoProyecmec}],                                 mensaje: notifyAprobadaMsg },
+  'Rechazada':      { flag: 'notifRechazadaEnviada',     recipients: () => [{label:'Fernando', tel:configGeneral.telefonoProyecmec}],                                 mensaje: notifyRechazadaMsg },
+  'En facturación': { flag: 'notifEnFacturacionEnviada', recipients: () => [{label:'Andrea', tel:configGeneral.telefonoAndrea},{label:'Milena', tel:configGeneral.telefonoMilena}], mensaje: notifyEnFacturacionMsg }
 };
+
+let currentGateRecipients = [];
+let currentGateClicked = new Set();
+
+function renderGateButtons(nuevoEstado, cot){
+  const cfg = GATE_CONFIG[nuevoEstado];
+  currentGateRecipients = cfg.recipients().filter(r => r.tel);
+  currentGateClicked = new Set();
+  const btnsWrap = document.getElementById('estadoGateBtns');
+  btnsWrap.innerHTML = '';
+  if(currentGateRecipients.length === 0){
+    btnsWrap.innerHTML = '<div style="font-size:12px; color:var(--rust);">No hay números configurados para notificar este cambio. Ve a Configuración.</div>';
+    return;
+  }
+  currentGateRecipients.forEach((r, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-teal btn btn-block';
+    btn.id = 'gateBtn_' + idx;
+    btn.textContent = `Notificar a ${r.label}`;
+    btn.onclick = () => clickGateRecipient(idx, nuevoEstado, cot);
+    btnsWrap.appendChild(btn);
+  });
+}
+
+function clickGateRecipient(idx, nuevoEstado, cot){
+  const r = currentGateRecipients[idx];
+  const cfg = GATE_CONFIG[nuevoEstado];
+  const mensaje = cfg.mensaje(cot);
+  window.open(`https://wa.me/${r.tel}?text=${encodeURIComponent(mensaje)}`, '_blank');
+  currentGateClicked.add(idx);
+  const btn = document.getElementById('gateBtn_' + idx);
+  if(btn){ btn.textContent = `✓ Notificado a ${r.label}`; btn.disabled = true; btn.style.opacity = '0.6'; }
+  if(currentGateClicked.size === currentGateRecipients.length){
+    gateNotifState[nuevoEstado] = true;
+    if(editingCotId){
+      updateDoc(doc(db,'cotizaciones', editingCotId), { [cfg.flag]: true }).catch(e=>console.error(e));
+    }
+    document.getElementById('estadoGateWrap').style.display = 'none';
+    document.getElementById('estadoGateOkMsg').style.display = 'block';
+    document.getElementById('estadoGateOkMsg').textContent = '✓ Ya se notificó este cambio por WhatsApp a todos.';
+    showToast('Notificación enviada a todos. Ya puedes guardar el cambio.');
+  }
+}
 
 window.handleEstadoGate = function(){
   const nuevoEstado = document.getElementById('cotEstado').value;
@@ -1157,24 +1541,8 @@ window.handleEstadoGate = function(){
   } else {
     gateBlock.style.display = 'block';
     okMsg.style.display = 'none';
-    document.getElementById('estadoGateBtn').textContent = cfg.label;
+    renderGateButtons(nuevoEstado, cExisting);
   }
-}
-
-window.notificarEstadoGate = async function(){
-  if(!editingCotId) return;
-  const nuevoEstado = document.getElementById('cotEstado').value;
-  const cfg = GATE_CONFIG[nuevoEstado];
-  if(!cfg) return;
-  const c = cotizaciones.find(x=>x.id===editingCotId);
-  if(!c) return;
-  cfg.fn(c);
-  gateNotifState[nuevoEstado] = true;
-  try{
-    await updateDoc(doc(db,'cotizaciones', editingCotId), { [cfg.flag]: true });
-  }catch(e){ console.error(e); }
-  handleEstadoGate();
-  showToast('Notificación enviada. Ya puedes guardar el cambio.');
 }
 
 /* ============================================================
@@ -1186,34 +1554,63 @@ window.openTicketModal = function(){
   ticketNotificado = false;
   const empSelect = document.getElementById('ticketEmpresa');
   empSelect.innerHTML = empresas.filter(e=>e.activa!==false).map(e => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('');
+  document.getElementById('ticketConsecutivo').value = '';
   document.getElementById('ticketCliente').value = '';
   document.getElementById('ticketDescripcion').value = '';
   document.getElementById('ticketFactura').value = '';
   document.getElementById('ticketFactura').disabled = true;
   document.getElementById('ticketNotifyBlock').style.display = 'block';
   document.getElementById('ticketNotifiedMsg').style.display = 'none';
+  renderTicketNotifyButtons();
   document.getElementById('ticketModalOverlay').classList.add('active');
 }
 window.closeTicketModal = function(){
   document.getElementById('ticketModalOverlay').classList.remove('active');
 }
 
-window.notificarTicketDirecto = function(){
+let currentTicketRecipients = [];
+let currentTicketClicked = new Set();
+
+function renderTicketNotifyButtons(){
+  currentTicketRecipients = [
+    {label:'Fernando', tel: configGeneral.telefonoProyecmec},
+    {label:'Milena', tel: configGeneral.telefonoMilena}
+  ].filter(r => r.tel);
+  currentTicketClicked = new Set();
+  const btnsWrap = document.getElementById('ticketNotifyBtns');
+  btnsWrap.innerHTML = '';
+  if(currentTicketRecipients.length === 0){
+    btnsWrap.innerHTML = '<div style="font-size:12px; color:var(--rust);">No hay números configurados. Ve a Configuración.</div>';
+    return;
+  }
+  currentTicketRecipients.forEach((r, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-teal btn btn-block';
+    btn.id = 'ticketGateBtn_' + idx;
+    btn.textContent = `Notificar a ${r.label}`;
+    btn.onclick = () => clickTicketRecipient(idx);
+    btnsWrap.appendChild(btn);
+  });
+}
+
+function clickTicketRecipient(idx){
   const empresaId = document.getElementById('ticketEmpresa').value;
   const emp = empresas.find(e=>e.id===empresaId);
   const cliente = document.getElementById('ticketCliente').value.trim();
   if(!empresaId || !cliente){ showToast('Completa empresa y cliente antes de notificar.'); return; }
-  if(!configGeneral.telefonoProyecmec && !configGeneral.telefonoMilena){
-    showToast('No hay números configurados. Ve a Configuración.');
-    return;
-  }
+  const r = currentTicketRecipients[idx];
   const mensaje = `Ya quedó lista una factura directa (${emp?.nombre||''}), cliente ${cliente}.`;
-  sendWhatsAppMulti([configGeneral.telefonoProyecmec, configGeneral.telefonoMilena], mensaje);
-  ticketNotificado = true;
-  document.getElementById('ticketNotifyBlock').style.display = 'none';
-  document.getElementById('ticketNotifiedMsg').style.display = 'block';
-  document.getElementById('ticketFactura').disabled = false;
-  showToast('Notificación enviada. Ya puedes subir la factura.');
+  window.open(`https://wa.me/${r.tel}?text=${encodeURIComponent(mensaje)}`, '_blank');
+  currentTicketClicked.add(idx);
+  const btn = document.getElementById('ticketGateBtn_' + idx);
+  if(btn){ btn.textContent = `✓ Notificado a ${r.label}`; btn.disabled = true; btn.style.opacity = '0.6'; }
+  if(currentTicketClicked.size === currentTicketRecipients.length){
+    ticketNotificado = true;
+    document.getElementById('ticketNotifyBlock').style.display = 'none';
+    document.getElementById('ticketNotifiedMsg').style.display = 'block';
+    document.getElementById('ticketFactura').disabled = false;
+    showToast('Notificación enviada a todos. Ya puedes subir la factura.');
+  }
 }
 
 window.saveTicketDirecto = async function(){
@@ -1242,7 +1639,8 @@ window.saveTicketDirecto = async function(){
     return;
   }
 
-  const consecutivo = 'TCK-' + String(cotizaciones.filter(c=>c.esTicketDirecto).length + 1).padStart(4,'0');
+  const consecutivoInput = document.getElementById('ticketConsecutivo').value.trim();
+  const consecutivo = consecutivoInput || ('TCK-' + String(cotizaciones.filter(c=>c.esTicketDirecto).length + 1).padStart(4,'0'));
   const nowMs = Date.now();
   await addDoc(collection(db,'cotizaciones'), {
     consecutivo, empresaId, empresaNombre: emp?.nombre || '',
@@ -1254,6 +1652,116 @@ window.saveTicketDirecto = async function(){
   showToast('Factura directa guardada.');
   closeTicketModal();
 }
+
+/* ============================================================
+   CUENTAS POR COBRAR (aparte del flujo de cotizaciones/facturación)
+   ============================================================ */
+window.openCxcModal = function(cxcId, presetEmpresaId){
+  editingCxcId = cxcId || null;
+  const empSelect = document.getElementById('cxcEmpresa');
+  empSelect.innerHTML = empresas.filter(e=>e.activa!==false).map(e => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('');
+  document.getElementById('cxcImagenes').value = '';
+  const deleteBtn = document.getElementById('cxcDeleteBtn');
+
+  if(cxcId){
+    const a = cuentasCobrar.find(x=>x.id===cxcId);
+    if(!a) return;
+    document.getElementById('cxcModalTitle').textContent = 'Editar arreglo';
+    empSelect.value = a.empresaId || '';
+    document.getElementById('cxcDescripcion').value = a.descripcion || '';
+    document.getElementById('cxcValor').value = a.valor || '';
+    document.getElementById('cxcAbono').value = a.abono || '';
+    document.getElementById('cxcSaldo').value = a.saldo || '';
+    document.getElementById('cxcCancelado').checked = !!a.cancelado;
+    const imgsWrap = document.getElementById('cxcImagenesActuales');
+    imgsWrap.innerHTML = (a.imagenes||[]).map(img => `<img class="cxc-thumb" src="${img.url}" onclick="window.open('${img.url}','_blank')">`).join('') || '<span style="font-size:12px; color:var(--ink-faint);">Sin imágenes todavía.</span>';
+    deleteBtn.style.display = 'inline-flex';
+  } else {
+    document.getElementById('cxcModalTitle').textContent = 'Nuevo arreglo';
+    if(presetEmpresaId) empSelect.value = presetEmpresaId;
+    document.getElementById('cxcDescripcion').value = '';
+    document.getElementById('cxcValor').value = '';
+    document.getElementById('cxcAbono').value = '';
+    document.getElementById('cxcSaldo').value = '';
+    document.getElementById('cxcCancelado').checked = false;
+    document.getElementById('cxcImagenesActuales').innerHTML = '';
+    deleteBtn.style.display = 'none';
+  }
+  toggleCxcCancelado();
+  document.getElementById('cxcModalOverlay').classList.add('active');
+}
+window.closeCxcModal = function(){
+  document.getElementById('cxcModalOverlay').classList.remove('active');
+  editingCxcId = null;
+}
+
+window.toggleCxcCancelado = function(){
+  const cancelado = document.getElementById('cxcCancelado').checked;
+  document.getElementById('cxcAbono').disabled = cancelado;
+  document.getElementById('cxcSaldo').disabled = cancelado;
+  if(cancelado){
+    document.getElementById('cxcAbono').value = '';
+    document.getElementById('cxcSaldo').value = '';
+  }
+}
+
+window.saveCxc = async function(){
+  const empresaId = document.getElementById('cxcEmpresa').value;
+  const emp = empresas.find(e=>e.id===empresaId);
+  const descripcion = document.getElementById('cxcDescripcion').value.trim();
+  const valor = Number(document.getElementById('cxcValor').value) || 0;
+  const cancelado = document.getElementById('cxcCancelado').checked;
+  const abono = cancelado ? 0 : (Number(document.getElementById('cxcAbono').value) || 0);
+  const saldo = cancelado ? 0 : (Number(document.getElementById('cxcSaldo').value) || 0);
+  const files = Array.from(document.getElementById('cxcImagenes').files || []);
+
+  if(!empresaId){ showToast('Selecciona una empresa.'); return; }
+  if(!descripcion){ showToast('Describe el trabajo realizado.'); return; }
+
+  let nuevasImagenes = [];
+  if(files.length > 0){
+    showToast('Subiendo imágenes...');
+    try{
+      for(const file of files){
+        const path = `cuentasPorCobrar/${empresaId}/${Date.now()}_${file.name}`;
+        const fileRef = ref(storage, path);
+        await uploadBytes(fileRef, file);
+        const url = await getDownloadURL(fileRef);
+        nuevasImagenes.push({ url, nombre: file.name });
+      }
+    }catch(e){
+      console.error(e);
+      showToast('No se pudieron subir las imágenes. Revisa Firebase Storage.');
+      return;
+    }
+  }
+
+  if(editingCxcId){
+    const a = cuentasCobrar.find(x=>x.id===editingCxcId);
+    const imagenes = [...(a.imagenes||[]), ...nuevasImagenes];
+    await updateDoc(doc(db,'cuentasPorCobrar', editingCxcId), {
+      empresaId, empresaNombre: emp?.nombre || '', descripcion, valor, abono, saldo, cancelado, imagenes
+    });
+    showToast('Arreglo actualizado.');
+  } else {
+    const nowMs = Date.now();
+    await addDoc(collection(db,'cuentasPorCobrar'), {
+      empresaId, empresaNombre: emp?.nombre || '', descripcion, valor, abono, saldo, cancelado,
+      imagenes: nuevasImagenes, creadoPor: currentUser.nombre, fecha: new Date().toISOString(), fechaMs: nowMs
+    });
+    showToast('Arreglo guardado.');
+  }
+  closeCxcModal();
+}
+
+window.deleteCxc = async function(){
+  if(!editingCxcId) return;
+  if(!confirm('¿Eliminar este arreglo permanentemente?')) return;
+  await deleteDoc(doc(db,'cuentasPorCobrar', editingCxcId));
+  showToast('Arreglo eliminado.');
+  closeCxcModal();
+}
+
 
 window.openCotizacionModal = function(cotId, presetEmpresaId){
   editingCotId = cotId || null;
@@ -1310,10 +1818,21 @@ window.openCotizacionModal = function(cotId, presetEmpresaId){
       ? `<a href="${c.facturaUrl}" target="_blank" style="color:var(--green);">📎 ${escapeHtml(c.facturaNombre||'Ver factura')}</a>`
       : '<span style="color:var(--ink-faint);">Sin factura adjunta todavía.</span>';
 
+    const facturaViewOnlyWrap = document.getElementById('facturaViewOnlyWrap');
+    if(currentUser.rol === 'proyecmec'){
+      facturaViewOnlyWrap.style.display = 'block';
+      document.getElementById('facturaViewOnlyContent').innerHTML = c.facturaUrl
+        ? `<a href="${c.facturaUrl}" target="_blank" style="color:var(--green);">📎 ${escapeHtml(c.facturaNombre||'Descargar / ver factura')}</a>`
+        : '<span style="color:var(--ink-faint);">Todavía no se ha subido la factura.</span>';
+    } else {
+      facturaViewOnlyWrap.style.display = 'none';
+    }
+
     const yaNotificada = !!c.facturaNotificada;
     document.getElementById('facturaNotifyBlock').style.display = yaNotificada ? 'none' : 'block';
     document.getElementById('facturaNotifiedMsg').style.display = yaNotificada ? 'block' : 'none';
     document.getElementById('cotFactura').disabled = currentUser.rol === 'administrador' ? false : !yaNotificada;
+    if(!yaNotificada) renderFacturaNotifyButtons(c);
 
     const pagoWrap = document.getElementById('pagoControlWrap');
     pagoWrap.style.display = c.estado === 'Facturada' ? 'block' : 'none';
@@ -1342,6 +1861,7 @@ window.openCotizacionModal = function(cotId, presetEmpresaId){
     document.getElementById('cotArchivo').value = '';
     document.getElementById('cotArchivoActual').innerHTML = '';
     document.getElementById('facturaFieldWrap').style.display = 'none';
+    document.getElementById('facturaViewOnlyWrap').style.display = 'none';
     document.getElementById('cotFactura').value = '';
     document.getElementById('cotFacturaActual').innerHTML = '';
     document.getElementById('pagoControlWrap').style.display = 'none';
@@ -1477,30 +1997,55 @@ window.sendWhatsapp = function(){
   window.open(url, '_blank');
 }
 
-window.notificarFacturaLista = async function(){
-  if(!editingCotId) return;
-  const c = cotizaciones.find(x=>x.id===editingCotId);
-  if(!c) return;
-  if(!configGeneral.telefonoProyecmec && !configGeneral.telefonoMilena){
-    showToast('No hay números configurados. Ve a Configuración.');
+let currentFacturaRecipients = [];
+let currentFacturaClicked = new Set();
+
+function renderFacturaNotifyButtons(cot){
+  currentFacturaRecipients = [
+    {label:'Fernando', tel: configGeneral.telefonoProyecmec},
+    {label:'Milena', tel: configGeneral.telefonoMilena}
+  ].filter(r => r.tel);
+  currentFacturaClicked = new Set();
+  const btnsWrap = document.getElementById('facturaNotifyBtns');
+  btnsWrap.innerHTML = '';
+  if(currentFacturaRecipients.length === 0){
+    btnsWrap.innerHTML = '<div style="font-size:12px; color:var(--rust);">No hay números configurados. Ve a Configuración.</div>';
     return;
   }
-  notifyFacturada(c);
-  try{
-    await updateDoc(doc(db,'cotizaciones', editingCotId), {
-      facturaNotificada: true,
-      facturaNotificadaPor: currentUser.nombre,
-      facturaNotificadaFecha: new Date().toISOString()
-    });
-  }catch(e){
-    console.error(e);
-    showToast('No se pudo registrar la notificación.');
-    return;
+  currentFacturaRecipients.forEach((r, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-teal btn btn-block';
+    btn.id = 'facturaGateBtn_' + idx;
+    btn.textContent = `Notificar a ${r.label}`;
+    btn.onclick = () => clickFacturaRecipient(idx, cot);
+    btnsWrap.appendChild(btn);
+  });
+}
+
+async function clickFacturaRecipient(idx, cot){
+  const r = currentFacturaRecipients[idx];
+  const mensaje = notifyFacturadaMsg(cot);
+  window.open(`https://wa.me/${r.tel}?text=${encodeURIComponent(mensaje)}`, '_blank');
+  currentFacturaClicked.add(idx);
+  const btn = document.getElementById('facturaGateBtn_' + idx);
+  if(btn){ btn.textContent = `✓ Notificado a ${r.label}`; btn.disabled = true; btn.style.opacity = '0.6'; }
+  if(currentFacturaClicked.size === currentFacturaRecipients.length){
+    try{
+      await updateDoc(doc(db,'cotizaciones', editingCotId), {
+        facturaNotificada: true,
+        facturaNotificadaPor: currentUser.nombre,
+        facturaNotificadaFecha: new Date().toISOString()
+      });
+    }catch(e){
+      console.error(e);
+      showToast('No se pudo registrar la notificación.');
+      return;
+    }
+    document.getElementById('facturaNotifyBlock').style.display = 'none';
+    document.getElementById('facturaNotifiedMsg').style.display = 'block';
+    document.getElementById('cotFactura').disabled = false;
+    showToast('Notificación enviada a todos. Ya puedes subir la factura.');
   }
-  document.getElementById('facturaNotifyBlock').style.display = 'none';
-  document.getElementById('facturaNotifiedMsg').style.display = 'block';
-  document.getElementById('cotFactura').disabled = false;
-  showToast('Notificación enviada. Ya puedes subir la factura.');
 }
 
 /* ============================================================
@@ -1624,6 +2169,197 @@ window.addEmpresa = async function(){
   showToast('Empresa agregada.');
   renderEmpresasAdminList();
 }
+
+/* ============================================================
+   ADMIN: PROVEEDORES (independiente de "empresas")
+   ============================================================ */
+window.openProveedoresAdmin = function(){
+  buildProvColorSwatches();
+  renderProveedoresAdminList();
+  document.getElementById('provModalOverlay').classList.add('active');
+}
+window.closeProvModal = function(){ document.getElementById('provModalOverlay').classList.remove('active'); }
+
+function buildProvColorSwatches(){
+  const wrap = document.getElementById('provColorSwatches');
+  if(!wrap) return;
+  wrap.innerHTML = '';
+  PALETTE.forEach(color => {
+    const sw = document.createElement('div');
+    sw.className = 'swatch' + (color===provSelectedColor ? ' selected' : '');
+    sw.style.background = color;
+    sw.onclick = () => { provSelectedColor = color; buildProvColorSwatches(); };
+    wrap.appendChild(sw);
+  });
+}
+
+function renderProveedoresAdminList(){
+  const wrap = document.getElementById('proveedoresAdminList');
+  if(!wrap) return;
+  wrap.innerHTML = '';
+  proveedores.forEach(p => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex; align-items:center; gap:10px; background:var(--panel-2); padding:10px 12px; border:1px solid var(--line);';
+    row.innerHTML = `
+      <span class="dot" style="width:10px; height:10px; border-radius:50%; background:${p.color}"></span>
+      <div style="flex:1;">
+        <div style="font-weight:600; font-size:14px;">${escapeHtml(p.nombre)}</div>
+        <div style="font-size:11px; color:var(--ink-faint);">${escapeHtml(p.nit||'Sin NIT')}</div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="toggleProveedorActiva('${p.id}', ${p.activa===false})">${p.activa===false ? 'Activar' : 'Desactivar'}</button>
+      <button class="btn btn-outline btn-sm" style="border-color:var(--rust); color:var(--rust);" onclick="deleteProveedor('${p.id}')">Eliminar</button>
+    `;
+    wrap.appendChild(row);
+  });
+}
+
+window.toggleProveedorActiva = async function(id, activar){
+  await updateDoc(doc(db,'proveedores', id), { activa: activar });
+  renderProveedoresAdminList();
+}
+
+window.deleteProveedor = async function(id){
+  const prov = proveedores.find(p=>p.id===id);
+  if(!prov) return;
+  const registros = cuentasPagar.filter(x => x.proveedorId === id);
+  const msg = registros.length > 0
+    ? `"${prov.nombre}" tiene ${registros.length} registro(s) en cuentas por pagar. Al eliminarlo se borrarán también esos registros. ¿Continuar?`
+    : `¿Eliminar el proveedor "${prov.nombre}" permanentemente?`;
+  if(!confirm(msg)) return;
+  try{
+    await Promise.all(registros.map(x => deleteDoc(doc(db,'cuentasPorPagar', x.id))));
+    await deleteDoc(doc(db,'proveedores', id));
+    showToast('Proveedor eliminado.');
+    if(currentView.type === 'cxpProveedor' && currentView.proveedorId === id) goCXP();
+    renderProveedoresAdminList();
+  }catch(e){
+    console.error(e);
+    showToast('Error al eliminar el proveedor.');
+  }
+}
+
+window.addProveedor = async function(){
+  const nombre = document.getElementById('newProvNombre').value.trim();
+  const nit = document.getElementById('newProvNit').value.trim();
+  const contacto = document.getElementById('newProvContacto').value.trim();
+  if(!nombre){ showToast('Ingresa el nombre del proveedor.'); return; }
+  await addDoc(collection(db,'proveedores'), { nombre, nit, contacto, color: provSelectedColor, activa: true });
+  document.getElementById('newProvNombre').value = '';
+  document.getElementById('newProvNit').value = '';
+  document.getElementById('newProvContacto').value = '';
+  showToast('Proveedor agregado.');
+  renderProveedoresAdminList();
+}
+
+/* ============================================================
+   CUENTAS POR PAGAR (registro por proveedor)
+   ============================================================ */
+window.openCxpModal = function(cxpId, presetProveedorId){
+  editingCxpId = cxpId || null;
+  const provSelect = document.getElementById('cxpProveedor');
+  provSelect.innerHTML = proveedores.filter(p=>p.activa!==false).map(p => `<option value="${p.id}">${escapeHtml(p.nombre)}</option>`).join('');
+  document.getElementById('cxpImagenes').value = '';
+  const deleteBtn = document.getElementById('cxpDeleteBtn');
+
+  if(cxpId){
+    const a = cuentasPagar.find(x=>x.id===cxpId);
+    if(!a) return;
+    document.getElementById('cxpModalTitle').textContent = 'Editar registro';
+    provSelect.value = a.proveedorId || '';
+    document.getElementById('cxpDescripcion').value = a.descripcion || '';
+    document.getElementById('cxpValor').value = a.valor || '';
+    document.getElementById('cxpAbono').value = a.abono || '';
+    document.getElementById('cxpSaldo').value = a.saldo || '';
+    document.getElementById('cxpCancelado').checked = !!a.cancelado;
+    const imgsWrap = document.getElementById('cxpImagenesActuales');
+    imgsWrap.innerHTML = (a.imagenes||[]).map(img => `<img class="cxc-thumb" src="${img.url}" onclick="window.open('${img.url}','_blank')">`).join('') || '<span style="font-size:12px; color:var(--ink-faint);">Sin imágenes todavía.</span>';
+    deleteBtn.style.display = 'inline-flex';
+  } else {
+    document.getElementById('cxpModalTitle').textContent = 'Nuevo registro';
+    if(presetProveedorId) provSelect.value = presetProveedorId;
+    document.getElementById('cxpDescripcion').value = '';
+    document.getElementById('cxpValor').value = '';
+    document.getElementById('cxpAbono').value = '';
+    document.getElementById('cxpSaldo').value = '';
+    document.getElementById('cxpCancelado').checked = false;
+    document.getElementById('cxpImagenesActuales').innerHTML = '';
+    deleteBtn.style.display = 'none';
+  }
+  toggleCxpCancelado();
+  document.getElementById('cxpModalOverlay').classList.add('active');
+}
+window.closeCxpModal = function(){
+  document.getElementById('cxpModalOverlay').classList.remove('active');
+  editingCxpId = null;
+}
+
+window.toggleCxpCancelado = function(){
+  const cancelado = document.getElementById('cxpCancelado').checked;
+  document.getElementById('cxpAbono').disabled = cancelado;
+  document.getElementById('cxpSaldo').disabled = cancelado;
+  if(cancelado){
+    document.getElementById('cxpAbono').value = '';
+    document.getElementById('cxpSaldo').value = '';
+  }
+}
+
+window.saveCxp = async function(){
+  const proveedorId = document.getElementById('cxpProveedor').value;
+  const prov = proveedores.find(p=>p.id===proveedorId);
+  const descripcion = document.getElementById('cxpDescripcion').value.trim();
+  const valor = Number(document.getElementById('cxpValor').value) || 0;
+  const cancelado = document.getElementById('cxpCancelado').checked;
+  const abono = cancelado ? 0 : (Number(document.getElementById('cxpAbono').value) || 0);
+  const saldo = cancelado ? 0 : (Number(document.getElementById('cxpSaldo').value) || 0);
+  const files = Array.from(document.getElementById('cxpImagenes').files || []);
+
+  if(!proveedorId){ showToast('Selecciona un proveedor.'); return; }
+  if(!descripcion){ showToast('Describe el gasto/pago.'); return; }
+
+  let nuevasImagenes = [];
+  if(files.length > 0){
+    showToast('Subiendo imágenes...');
+    try{
+      for(const file of files){
+        const path = `cuentasPorPagar/${proveedorId}/${Date.now()}_${file.name}`;
+        const fileRef = ref(storage, path);
+        await uploadBytes(fileRef, file);
+        const url = await getDownloadURL(fileRef);
+        nuevasImagenes.push({ url, nombre: file.name });
+      }
+    }catch(e){
+      console.error(e);
+      showToast('No se pudieron subir las imágenes. Revisa Firebase Storage.');
+      return;
+    }
+  }
+
+  if(editingCxpId){
+    const a = cuentasPagar.find(x=>x.id===editingCxpId);
+    const imagenes = [...(a.imagenes||[]), ...nuevasImagenes];
+    await updateDoc(doc(db,'cuentasPorPagar', editingCxpId), {
+      proveedorId, proveedorNombre: prov?.nombre || '', descripcion, valor, abono, saldo, cancelado, imagenes
+    });
+    showToast('Registro actualizado.');
+  } else {
+    const nowMs = Date.now();
+    await addDoc(collection(db,'cuentasPorPagar'), {
+      proveedorId, proveedorNombre: prov?.nombre || '', descripcion, valor, abono, saldo, cancelado,
+      imagenes: nuevasImagenes, creadoPor: currentUser.nombre, fecha: new Date().toISOString(), fechaMs: nowMs
+    });
+    showToast('Registro guardado.');
+  }
+  closeCxpModal();
+}
+
+window.deleteCxp = async function(){
+  if(!editingCxpId) return;
+  if(!confirm('¿Eliminar este registro permanentemente?')) return;
+  await deleteDoc(doc(db,'cuentasPorPagar', editingCxpId));
+  showToast('Registro eliminado.');
+  closeCxpModal();
+}
+
 
 /* ============================================================
    ADMIN: USUARIOS
