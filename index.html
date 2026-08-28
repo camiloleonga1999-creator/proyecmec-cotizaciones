@@ -226,8 +226,9 @@
   .empresa-card .stripe{ position:absolute; top:0; left:0; right:0; height:4px; }
   .empresa-card h3{ font-size:20px; margin-top:8px; margin-bottom:4px; }
   .empresa-card .nit{ font-family:'JetBrains Mono'; font-size:11px; color:var(--ink-faint); margin-bottom:14px; }
-  .empresa-card .mini-stats{ display:flex; gap:14px; font-size:12px; color:var(--ink-dim); }
-  .empresa-card .mini-stats b{ color:var(--ink); font-family:'JetBrains Mono'; }
+  .empresa-card .mini-stats{ display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--ink-dim); }
+  .empresa-card .mini-stats > div{ display:flex; justify-content:space-between; gap:8px; }
+  .empresa-card .mini-stats b{ color:var(--ink); font-family:'JetBrains Mono'; font-size:13px; overflow-wrap:anywhere; text-align:right; }
   .empresa-card.inactiva{ opacity:0.45; }
   .add-empresa-card{
     display:flex; align-items:center; justify-content:center; flex-direction:column; gap:8px;
@@ -803,6 +804,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
@@ -1184,6 +1186,12 @@ function renderEmpresaView(main){
         <h2>${escapeHtml(emp.nombre)}</h2>
       </div>
     </div>
+    <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; font-size:11px; color:var(--ink-dim); margin-bottom:14px;">
+      <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:#2f9d5b;display:inline-block;"></span>Pagada en su totalidad</span>
+      <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:#eab308;display:inline-block;"></span>Tiene abono</span>
+      <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:#f97316;display:inline-block;"></span>Saldo pendiente</span>
+      <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:#b23b2e;display:inline-block;"></span>No ha pagado nada</span>
+    </div>
     <div class="kanban" id="kanbanWrap"></div>
   `;
   renderKanban(cots);
@@ -1228,7 +1236,10 @@ function renderCxcEmpresa(main){
         <div class="empresa-tag" onclick="goCXC()" style="cursor:pointer;">← Cuentas por cobrar</div>
         <h2>${escapeHtml(emp.nombre)}</h2>
       </div>
-      <button class="btn btn-outline" onclick="openCxcModal(null, '${emp.id}')">+ Nuevo arreglo</button>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        ${arreglos.length > 0 ? `<button class="btn btn-outline" onclick="generateCxcEmpresaPDF('${emp.id}')">📄 PDF general</button>` : ''}
+        <button class="btn btn-outline" onclick="openCxcModal(null, '${emp.id}')">+ Nuevo arreglo</button>
+      </div>
     </div>
     <div id="cxcListWrap"></div>
   `;
@@ -1251,14 +1262,16 @@ function renderCxcEmpresa(main){
         <div>Valor: <b>$${fmtNum(a.valor)}</b></div>
         <div>Abono: <b>$${fmtNum(a.abono)}</b></div>
         <div>Saldo: <b>$${fmtNum(a.cancelado ? 0 : a.saldo)}</b></div>
-        <div style="margin-left:auto;">
-          <button class="btn-outline btn btn-sm" onclick="openCxcModal('${a.id}')">Editar</button>
-        </div>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button class="btn-outline btn btn-sm" onclick="openCxcModal('${a.id}')">Editar</button>
+        <button class="btn-outline btn btn-sm" onclick="generateCxcTicketPDF('${a.id}')">📄 PDF</button>
       </div>
     `;
     listWrap.appendChild(card);
   });
 }
+
 
 function renderCxpList(main){
   main.innerHTML = `
@@ -1362,6 +1375,27 @@ function renderKanban(cots){
   });
 }
 
+function pagoDotsHtml(c){
+  if(c.estado !== 'Facturada') return '';
+  const dots = [];
+  if(c.pagoCancelado){
+    dots.push('<span title="Pagada en su totalidad" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#2f9d5b;"></span>');
+  } else {
+    const abono = Number(c.abonoValor)||0;
+    const saldo = Number(c.saldoValor)||0;
+    if(abono > 0){
+      dots.push('<span title="Tiene abono" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#eab308;"></span>');
+    }
+    if(saldo > 0){
+      dots.push('<span title="Saldo pendiente" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f97316;"></span>');
+    }
+    if(abono === 0 && saldo === 0){
+      dots.push('<span title="No ha pagado nada" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#b23b2e;"></span>');
+    }
+  }
+  return dots.length ? `<span style="display:inline-flex; gap:3px; align-items:center;">${dots.join('')}</span>` : '';
+}
+
 function buildCotCard(c){
   const emp = empresas.find(e=>e.id===c.empresaId);
   const card = document.createElement('div');
@@ -1372,9 +1406,10 @@ function buildCotCard(c){
   card.innerHTML = `
     <div class="top-row">
       <span class="consec">${escapeHtml(c.consecutivo||'—')}</span>
-      <span style="display:flex; gap:4px;">
+      <span style="display:flex; gap:6px; align-items:center;">
         ${c.archivoUrl ? '<span title="Tiene cotización adjunta" style="font-size:12px;">📎</span>' : ''}
         ${c.facturaUrl ? '<span title="Tiene factura adjunta" style="font-size:12px;">🧾</span>' : ''}
+        ${pagoDotsHtml(c)}
       </span>
     </div>
     <div class="cliente">${escapeHtml(c.cliente||'Sin cliente')}${c.esTicketDirecto ? ' <span title="Factura directa, sin cotización" style="font-size:10px; color:var(--indigo); font-family:JetBrains Mono;">🎫 DIRECTO</span>' : ''}</div>
@@ -1386,6 +1421,7 @@ function buildCotCard(c){
   `;
   return card;
 }
+
 
 /* ============================================================
    PERMISOS
@@ -1760,6 +1796,130 @@ window.deleteCxc = async function(){
   await deleteDoc(doc(db,'cuentasPorCobrar', editingCxcId));
   showToast('Arreglo eliminado.');
   closeCxcModal();
+}
+
+/* ============================================================
+   GENERACIÓN DE PDF (Cuentas por cobrar)
+   ============================================================ */
+async function imageUrlToDataUrl(url){
+  const resp = await fetch(url);
+  const blob = await resp.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+window.generateCxcTicketPDF = async function(cxcId){
+  const a = cuentasCobrar.find(x=>x.id===cxcId);
+  if(!a) return;
+  if(!window.jspdf){ showToast('No se pudo cargar el generador de PDF.'); return; }
+  showToast('Generando PDF...');
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF();
+  let y = 20;
+  pdf.setFontSize(16);
+  pdf.text('Cuenta por cobrar - Proyecmec', 14, y); y += 10;
+  pdf.setFontSize(11);
+  pdf.text(`Empresa: ${a.empresaNombre||''}`, 14, y); y += 7;
+  pdf.text(`Fecha: ${fmtFecha(a.fecha)}`, 14, y); y += 7;
+  const descLines = pdf.splitTextToSize(`Descripción: ${a.descripcion||''}`, 180);
+  pdf.text(descLines, 14, y); y += descLines.length * 6 + 4;
+  pdf.text(`Valor: $${fmtNum(a.valor)}`, 14, y); y += 7;
+  pdf.text(`Abono: $${fmtNum(a.cancelado ? 0 : a.abono)}`, 14, y); y += 7;
+  pdf.text(`Saldo pendiente: $${fmtNum(a.cancelado ? 0 : a.saldo)}`, 14, y); y += 7;
+  pdf.text(`Estado: ${a.cancelado ? 'Pagada en su totalidad' : 'Pendiente de pago'}`, 14, y); y += 12;
+
+  let imgFallos = 0;
+  for(const img of (a.imagenes||[])){
+    try{
+      const dataUrl = await imageUrlToDataUrl(img.url);
+      if(y > 240){ pdf.addPage(); y = 20; }
+      pdf.addImage(dataUrl, 'JPEG', 14, y, 85, 65);
+      y += 72;
+    }catch(e){ console.error('No se pudo cargar imagen para el PDF', e); imgFallos++; }
+  }
+
+  pdf.save(`arreglo_${(a.empresaNombre||'empresa').replace(/\s+/g,'_')}_${cxcId.slice(0,6)}.pdf`);
+  if(imgFallos > 0){
+    showToast(`PDF generado, pero ${imgFallos} imagen(es) no se pudieron incluir (falta configurar CORS en Firebase Storage).`);
+  } else {
+    showToast('PDF generado.');
+  }
+}
+
+window.generateCxcEmpresaPDF = async function(empresaId){
+  const emp = empresas.find(e=>e.id===empresaId);
+  const registros = cuentasCobrar.filter(x=>x.empresaId===empresaId);
+  if(!window.jspdf){ showToast('No se pudo cargar el generador de PDF.'); return; }
+  showToast('Generando PDF...');
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF();
+  let y = 20;
+  pdf.setFontSize(16);
+  pdf.text(`Cuentas por cobrar - ${emp?.nombre||''}`, 14, y); y += 8;
+  pdf.setFontSize(9);
+  pdf.setTextColor(120);
+  pdf.text(`Generado: ${new Date().toLocaleString('es-CO')}`, 14, y); y += 10;
+  pdf.setTextColor(0);
+
+  const THUMB_W = 55, THUMB_H = 40, GAP = 5, PER_ROW = 3;
+
+  let totalValor = 0, totalAbono = 0, totalSaldo = 0;
+  let imgFallos = 0;
+  for(let idx=0; idx<registros.length; idx++){
+    const a = registros[idx];
+    if(y > 255){ pdf.addPage(); y = 20; }
+    pdf.setFontSize(11);
+    const descLines = pdf.splitTextToSize(`${idx+1}. ${a.descripcion||'Sin descripción'}`, 180);
+    pdf.text(descLines, 14, y); y += descLines.length * 6;
+    pdf.setFontSize(9);
+    pdf.setTextColor(100);
+    const abono = a.cancelado ? 0 : (Number(a.abono)||0);
+    const saldo = a.cancelado ? 0 : (Number(a.saldo)||0);
+    pdf.text(`Fecha: ${fmtFecha(a.fecha)}  ·  Valor: $${fmtNum(a.valor)}  ·  Abono: $${fmtNum(abono)}  ·  Saldo: $${fmtNum(saldo)}  ·  ${a.cancelado?'PAGADA':'PENDIENTE'}`, 14, y);
+    y += 8;
+    pdf.setTextColor(0);
+    totalValor += Number(a.valor)||0;
+    totalAbono += abono;
+    totalSaldo += saldo;
+
+    const imagenes = a.imagenes || [];
+    for(let i=0; i<imagenes.length; i++){
+      const col = i % PER_ROW;
+      if(col === 0){
+        if(y > 240){ pdf.addPage(); y = 20; }
+      }
+      try{
+        const dataUrl = await imageUrlToDataUrl(imagenes[i].url);
+        const x = 14 + col * (THUMB_W + GAP);
+        pdf.addImage(dataUrl, 'JPEG', x, y, THUMB_W, THUMB_H);
+      }catch(e){ console.error('No se pudo cargar imagen para el PDF', e); imgFallos++; }
+      if(col === PER_ROW-1 || i === imagenes.length-1){
+        y += THUMB_H + 6;
+      }
+    }
+    y += 6;
+  }
+
+  if(y > 250){ pdf.addPage(); y = 20; }
+  y += 4;
+  pdf.setDrawColor(200);
+  pdf.line(14, y, 196, y); y += 8;
+  pdf.setFontSize(12);
+  pdf.text(`Total registros: ${registros.length}`, 14, y); y += 7;
+  pdf.text(`Total valor: $${fmtNum(totalValor)}`, 14, y); y += 7;
+  pdf.text(`Total abono: $${fmtNum(totalAbono)}`, 14, y); y += 7;
+  pdf.text(`Total saldo pendiente: $${fmtNum(totalSaldo)}`, 14, y);
+
+  pdf.save(`cuentas_por_cobrar_${(emp?.nombre||'empresa').replace(/\s+/g,'_')}.pdf`);
+  if(imgFallos > 0){
+    showToast(`PDF generado, pero ${imgFallos} imagen(es) no se pudieron incluir (falta configurar CORS en Firebase Storage).`);
+  } else {
+    showToast('PDF generado.');
+  }
 }
 
 
