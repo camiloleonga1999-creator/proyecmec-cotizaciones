@@ -1431,13 +1431,13 @@ function canCreateCot(){
   return currentUser.rol === 'administrador' || currentUser.rol === 'proyecmec';
 }
 function canEditEstado(currentEstado){
-  // proyecmec: sube cotizaciones y también puede aprobar/rechazar en revisión
-  // aprobacion (Milena): aprueba/rechaza en revisión, y pasa aprobadas a facturación
+  // proyecmec (Milena): sube cotizaciones, aprueba/rechaza en revisión, y pasa aprobadas a facturación
+  // aprobacion: aprueba/rechaza en revisión, y pasa aprobadas a facturación
   // facturacion (Andrea): solo mueve de "En facturación" a "Facturada". Nada de aprobaciones.
   // administrador: todo
   if(currentUser.rol === 'administrador') return true;
   if(currentUser.rol === 'aprobacion') return currentEstado === 'En revisión' || currentEstado === 'Aprobada';
-  if(currentUser.rol === 'proyecmec') return currentEstado === 'En revisión';
+  if(currentUser.rol === 'proyecmec') return currentEstado === 'En revisión' || currentEstado === 'Aprobada';
   if(currentUser.rol === 'facturacion') return currentEstado === 'En facturación';
   return false;
 }
@@ -1449,7 +1449,9 @@ function allowedEstadosFor(current){
     return [current];
   }
   if(currentUser.rol === 'proyecmec'){
-    return current === 'En revisión' ? ['En revisión','Aprobada','Rechazada'] : [current];
+    if(current === 'En revisión') return ['En revisión','Aprobada','Rechazada'];
+    if(current === 'Aprobada') return ['Aprobada','En facturación'];
+    return [current];
   }
   if(currentUser.rol === 'facturacion') return current === 'En facturación' ? ['En facturación','Facturada'] : [current];
   return [current];
