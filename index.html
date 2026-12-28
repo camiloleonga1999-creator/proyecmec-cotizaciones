@@ -311,6 +311,19 @@
 
   select[disabled], input[disabled]{ opacity:0.5; cursor:not-allowed; }
 
+  /* ---------- PROYECTOS ---------- */
+  .proy-stats{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:14px; margin-bottom:22px; }
+  .proy-stats .value{ font-size:24px; overflow-wrap:anywhere; }
+  .proy-sec{ background:var(--panel); border:1px solid var(--line); padding:16px 18px; margin-bottom:16px; }
+  .proy-sec-head{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .proy-sec-head h3{ font-size:19px; color:#1f5fd1; }
+  .proy-row{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--line); font-size:13px; }
+  .proy-row .info{ flex:1; min-width:150px; overflow-wrap:anywhere; }
+  .proy-row .info small{ display:block; color:var(--ink-faint); margin-top:2px; }
+  .proy-row a{ color:#1f5fd1; }
+  .proy-total{ display:flex; justify-content:space-between; padding-top:12px; border-top:2px solid var(--line); font-weight:600; }
+  .proy-vacio{ color:var(--ink-faint); font-size:13px; padding:8px 0; }
+
   @media (max-width: 900px){
     #app.active{ grid-template-columns:1fr; }
     .sidebar{ position:relative; height:auto; }
@@ -359,6 +372,9 @@
       </div>
       <div class="nav-item" id="navBuscar" onclick="goBuscar()">
         <div class="nav-item-row"><span class="txt">Buscar cotización</span></div>
+      </div>
+      <div class="nav-item" id="navProyectos" onclick="goProyectos()">
+        <div class="nav-item-row"><span class="txt">Proyectos</span></div>
       </div>
 
       <div class="nav-label" style="margin-top:14px;">Empresas</div>
@@ -529,6 +545,52 @@
     <div class="modal-footer">
       <button class="btn-outline btn" onclick="closeTicketModal()">Cancelar</button>
       <button class="btn" onclick="saveTicketDirecto()">Guardar factura</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: Proyecto ============ -->
+<div class="modal-overlay" id="proyModalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="proyModalTitle">Nuevo proyecto</h3>
+      <button class="modal-close" onclick="closeProyModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Nombre del proyecto</label><input type="text" id="proyNombre" placeholder="Ej. Mezanine"></div>
+      <div class="field"><label>Cliente / descripción (opcional)</label><textarea id="proyDescripcion" rows="2"></textarea></div>
+      <div class="field"><label>Valor del proyecto</label><input type="number" id="proyValor" class="mono" min="0" placeholder="0"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline btn" onclick="closeProyModal()">Cancelar</button>
+      <button class="btn" id="proySaveBtn" onclick="saveProyecto()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: Cotización / material de proyecto ============ -->
+<div class="modal-overlay" id="itemModalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="itemModalTitle">Material</h3>
+      <button class="modal-close" onclick="closeItemModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="field" id="itemNombreWrap"><label id="itemNombreLabel">Nombre</label><input type="text" id="itemNombre"></div>
+      <div class="field" id="itemSoporteWrap">
+        <label>Tipo de soporte</label>
+        <select id="itemSoporte"><option>Factura de compra</option><option>Cotización</option></select>
+      </div>
+      <div class="field" id="itemValorWrap"><label>Valor</label><input type="number" id="itemValor" class="mono" min="0" placeholder="0"></div>
+      <div class="field" id="itemArchivoWrap">
+        <label>Archivos (PDF o imágenes)</label>
+        <input type="file" id="itemArchivos" accept=".pdf,image/*" multiple>
+        <div id="itemArchivosActuales" style="margin-top:8px; font-size:12px;"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline btn" onclick="closeItemModal()">Cancelar</button>
+      <button class="btn" id="itemSaveBtn" onclick="saveItem()">Guardar</button>
     </div>
   </div>
 </div>
@@ -809,7 +871,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, updateDoc,
-  deleteDoc, query, where, onSnapshot, serverTimestamp, orderBy
+  deleteDoc, query, where, onSnapshot, serverTimestamp, orderBy, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getStorage, ref, uploadBytes, getDownloadURL
@@ -909,6 +971,7 @@ function startApp(){
   document.getElementById('sidebarFooterTicket').style.display = (currentUser.rol === 'facturacion' || currentUser.rol === 'administrador') ? 'block' : 'none';
   listenEmpresas();
   listenCotizaciones();
+  listenProyectos();
   loadConfig();
   if(currentUser.rol === 'administrador'){ listenCuentasCobrar(); listenProveedores(); listenCuentasPagar(); }
 }
@@ -994,6 +1057,7 @@ function highlightNav(){
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
   if(currentView.type === 'dashboard') document.getElementById('navDashboard').classList.add('active');
   if(currentView.type === 'buscar') document.getElementById('navBuscar').classList.add('active');
+  if(currentView.type === 'proyectos' || currentView.type === 'proyecto') document.getElementById('navProyectos').classList.add('active');
   if(currentView.type === 'empresa'){
     const el = document.getElementById('navEmp_' + currentView.empresaId);
     if(el) el.classList.add('active');
@@ -1035,6 +1099,8 @@ function renderMain(){
   const main = document.getElementById('mainContent');
   if(currentView.type === 'dashboard'){ renderDashboard(main); return; }
   if(currentView.type === 'buscar'){ renderBuscar(main); return; }
+  if(currentView.type === 'proyectos'){ renderProyectos(main); return; }
+  if(currentView.type === 'proyecto'){ renderProyecto(main); return; }
   if(currentView.type === 'empresa'){ renderEmpresaView(main); return; }
   if(currentView.type === 'cxc'){ renderCxcList(main); return; }
   if(currentView.type === 'cxcEmpresa'){ renderCxcEmpresa(main); return; }
@@ -2640,6 +2706,231 @@ window.addUsuario = async function(){
   document.getElementById('newUserPassword').value = '';
   document.getElementById('newUserNombre').value = '';
   showToast('Usuario agregado.');
+}
+
+/* ============================================================
+   PROYECTOS (visible para todos los usuarios)
+   ============================================================ */
+let proyectos = [];
+let editingProyId = null;
+let itemCtx = null; // { proyId, tipo:'cotizaciones'|'soportados'|'manuales', itemId }
+
+function listenProyectos(){
+  onSnapshot(collection(db,'proyectos'), (snap) => {
+    proyectos = [];
+    snap.forEach(d => proyectos.push({ id:d.id, ...d.data() }));
+    proyectos.sort((a,b)=> (b.fechaMs||0) - (a.fechaMs||0));
+    if(currentView.type === 'proyectos' || currentView.type === 'proyecto') renderMain();
+  }, (e) => { console.error(e); showToast('No se pudieron cargar los proyectos. Revisa las reglas de Firestore.'); });
+}
+
+window.goProyectos = function(){ currentView = { type:'proyectos' }; renderMain(); highlightNav(); }
+window.goProyecto = function(id){ currentView = { type:'proyecto', proyectoId:id }; renderMain(); highlightNav(); }
+
+const sumaValores = (lista) => (lista||[]).reduce((s,x)=> s + (Number(x.valor)||0), 0);
+function totalesProyecto(p){
+  const soportados = sumaValores(p.soportados), manuales = sumaValores(p.manuales);
+  const inversion = soportados + manuales, valor = Number(p.valor)||0;
+  return { valor, soportados, manuales, inversion, utilidad: valor - inversion };
+}
+const fmtPesos = (n) => (n < 0 ? '-$' : '$') + fmtNum(Math.abs(n));
+const statCard = (color, label, texto) => `<div class="stat-card ${color}"><div class="label">${label}</div><div class="value mono">${texto}</div></div>`;
+const linksArchivos = (archivos) => (archivos||[]).map(a => `<a href="${escapeHtml(a.url)}" target="_blank" rel="noopener">${escapeHtml(a.nombre)}</a>`).join(' · ');
+
+function renderProyectos(main){
+  main.innerHTML = `
+    <div class="page-header">
+      <div><h2>Proyectos</h2><div class="sub">Valor, inversión en materiales y utilidad</div></div>
+      <button class="btn" onclick="openProyModal()">+ Nuevo proyecto</button>
+    </div>
+    ${proyectos.length ? `<div class="empresas-grid">${proyectos.map(p => {
+      const t = totalesProyecto(p);
+      return `<div class="empresa-card" onclick="goProyecto('${p.id}')">
+        <div class="stripe" style="background:#1f5fd1"></div>
+        <h3>${escapeHtml(p.nombre)}</h3>
+        <div class="nit">${escapeHtml(p.descripcion || '')}</div>
+        <div class="mini-stats">
+          <div>Valor <b>${fmtPesos(t.valor)}</b></div>
+          <div>Materiales <b>${fmtPesos(t.inversion)}</b></div>
+          <div>Utilidad <b style="color:var(${t.utilidad < 0 ? '--rust' : '--green'})">${fmtPesos(t.utilidad)}</b></div>
+        </div>
+      </div>`;
+    }).join('')}</div>` : '<div class="empty-state">Aún no hay proyectos.</div>'}`;
+}
+
+function filaItem(p, tipo, item, titulo, detalle){
+  return `<div class="proy-row">
+    <div class="info"><b>${escapeHtml(titulo)}</b>${detalle ? `<small>${detalle}</small>` : ''}</div>
+    ${tipo === 'cotizaciones' ? '' : `<span class="mono">${fmtPesos(Number(item.valor)||0)}</span>`}
+    <button class="btn btn-outline btn-sm" onclick="openItemModal('${p.id}','${tipo}','${item.id}')">Editar</button>
+    <button class="btn btn-outline btn-sm" onclick="deleteItem('${p.id}','${tipo}','${item.id}')">Quitar</button>
+  </div>`;
+}
+function seccion(p, tipo, titulo, boton, filas, total){
+  return `<div class="proy-sec">
+    <div class="proy-sec-head"><h3>${titulo}</h3><button class="btn btn-sm" onclick="openItemModal('${p.id}','${tipo}')">${boton}</button></div>
+    ${filas || '<div class="proy-vacio">Sin registros.</div>'}
+    ${total === null ? '' : `<div class="proy-total"><span>Total</span><span class="mono">${fmtPesos(total)}</span></div>`}
+  </div>`;
+}
+
+function renderProyecto(main){
+  const p = proyectos.find(x => x.id === currentView.proyectoId);
+  if(!p){ currentView = { type:'proyectos' }; renderProyectos(main); return; }
+  const t = totalesProyecto(p);
+  const margen = t.valor > 0 ? ` (${Math.round(t.utilidad / t.valor * 100)}%)` : '';
+  const cots = (p.cotizaciones||[]).map((c,i) => filaItem(p, 'cotizaciones', c, 'Cot. ' + (i+1),
+    `${linksArchivos(c.archivos)}<br>${escapeHtml(c.usuario||'')} · ${fmtFecha(c.fecha)}`)).reverse().join('');
+  const soportados = (p.soportados||[]).map(m => filaItem(p, 'soportados', m, m.nombre,
+    `${escapeHtml(m.soporte||'')}: ${linksArchivos(m.archivos)}`)).join('');
+  const manuales = (p.manuales||[]).map(m => filaItem(p, 'manuales', m, m.nombre, '')).join('');
+
+  main.innerHTML = `
+    <div class="page-header">
+      <div><h2>${escapeHtml(p.nombre)}</h2><div class="sub">${escapeHtml(p.descripcion || '')}</div></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" onclick="goProyectos()">← Proyectos</button>
+        <button class="btn btn-outline btn-sm" onclick="openProyModal('${p.id}')">Editar</button>
+        ${currentUser.rol === 'administrador' ? `<button class="btn btn-outline btn-sm" onclick="deleteProyecto('${p.id}')">Eliminar</button>` : ''}
+      </div>
+    </div>
+    <div class="proy-stats">
+      ${statCard('amber', 'Valor del proyecto', fmtPesos(t.valor))}
+      ${statCard('indigo', 'Total materiales', fmtPesos(t.inversion))}
+      ${statCard(t.utilidad < 0 ? 'rust' : 'green', 'Utilidad' + margen, fmtPesos(t.utilidad))}
+    </div>
+    ${seccion(p, 'cotizaciones', 'Cotización', '+ Subir cotización', cots, null)}
+    ${seccion(p, 'soportados', 'Materiales con factura o cotización', '+ Agregar', soportados, t.soportados)}
+    ${seccion(p, 'manuales', 'Materiales manuales (sin factura)', '+ Agregar', manuales, t.manuales)}`;
+}
+
+window.openProyModal = function(id){
+  editingProyId = id || null;
+  const p = proyectos.find(x => x.id === id) || {};
+  document.getElementById('proyModalTitle').textContent = id ? 'Editar proyecto' : 'Nuevo proyecto';
+  document.getElementById('proyNombre').value = p.nombre || '';
+  document.getElementById('proyDescripcion').value = p.descripcion || '';
+  document.getElementById('proyValor').value = p.valor || '';
+  document.getElementById('proyModalOverlay').classList.add('active');
+}
+window.closeProyModal = function(){ document.getElementById('proyModalOverlay').classList.remove('active'); editingProyId = null; }
+
+window.saveProyecto = async function(){
+  const nombre = document.getElementById('proyNombre').value.trim();
+  const descripcion = document.getElementById('proyDescripcion').value.trim();
+  const valor = Number(document.getElementById('proyValor').value) || 0;
+  if(!nombre){ showToast('Ingresa el nombre del proyecto.'); return; }
+  if(valor <= 0){ showToast('Ingresa el valor del proyecto.'); return; }
+  const btn = document.getElementById('proySaveBtn');
+  btn.disabled = true;
+  try{
+    if(editingProyId){
+      await updateDoc(doc(db,'proyectos', editingProyId), { nombre, descripcion, valor });
+    } else {
+      const nuevo = await addDoc(collection(db,'proyectos'), {
+        nombre, descripcion, valor, cotizaciones: [], soportados: [], manuales: [],
+        creadoPor: currentUser.nombre, fecha: new Date().toISOString(), fechaMs: Date.now()
+      });
+      goProyecto(nuevo.id);
+    }
+    closeProyModal();
+    showToast('Proyecto guardado.');
+  }catch(e){
+    console.error(e);
+    showToast('No se pudo guardar el proyecto.');
+  }finally{ btn.disabled = false; }
+}
+
+window.deleteProyecto = async function(id){
+  if(currentUser.rol !== 'administrador') return;
+  if(!confirm('¿Eliminar este proyecto con sus cotizaciones y materiales?')) return;
+  try{
+    await deleteDoc(doc(db,'proyectos', id));
+    goProyectos();
+  }catch(e){ console.error(e); showToast('No se pudo eliminar.'); }
+}
+
+window.openItemModal = function(proyId, tipo, itemId){
+  const p = proyectos.find(x => x.id === proyId);
+  if(!p) return;
+  const item = (p[tipo]||[]).find(x => x.id === itemId) || {};
+  itemCtx = { proyId, tipo, itemId: itemId || null };
+  const esCot = tipo === 'cotizaciones';
+  document.getElementById('itemModalTitle').textContent = esCot ? (itemId ? 'Modificar cotización' : 'Subir cotización') : (itemId ? 'Editar material' : 'Agregar material');
+  document.getElementById('itemNombreWrap').style.display = esCot ? 'none' : 'block';
+  document.getElementById('itemValorWrap').style.display = esCot ? 'none' : 'block';
+  document.getElementById('itemSoporteWrap').style.display = tipo === 'soportados' ? 'block' : 'none';
+  document.getElementById('itemArchivoWrap').style.display = tipo === 'manuales' ? 'none' : 'block';
+  document.getElementById('itemNombre').value = item.nombre || '';
+  document.getElementById('itemValor').value = item.valor ?? '';
+  document.getElementById('itemSoporte').value = item.soporte || 'Factura de compra';
+  document.getElementById('itemArchivos').value = '';
+  document.getElementById('itemArchivosActuales').innerHTML = (item.archivos||[]).length
+    ? `Actuales: ${linksArchivos(item.archivos)}<br>${esCot ? 'Sube la versión corregida; la anterior se conserva.' : 'Si subes archivos nuevos, reemplazan estos.'}` : '';
+  document.getElementById('itemModalOverlay').classList.add('active');
+}
+window.closeItemModal = function(){ document.getElementById('itemModalOverlay').classList.remove('active'); itemCtx = null; }
+
+// Transacción: si dos usuarios guardan a la vez en el mismo proyecto, no se pisan.
+function cambiarLista(proyId, tipo, fn){
+  const docRef = doc(db,'proyectos', proyId);
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(docRef);
+    if(!snap.exists()) throw new Error('El proyecto ya no existe');
+    tx.update(docRef, { [tipo]: fn(snap.data()[tipo] || []) });
+  });
+}
+
+window.saveItem = async function(){
+  if(!itemCtx) return;
+  const { proyId, tipo, itemId } = itemCtx;
+  const p = proyectos.find(x => x.id === proyId);
+  const anterior = (p?.[tipo]||[]).find(x => x.id === itemId);
+  const nombre = document.getElementById('itemNombre').value.trim();
+  const valorTxt = document.getElementById('itemValor').value;
+  const files = tipo === 'manuales' ? [] : Array.from(document.getElementById('itemArchivos').files || []);
+
+  if(tipo !== 'cotizaciones'){
+    if(!nombre){ showToast('Ingresa el nombre del material.'); return; }
+    if(!(Number(valorTxt) > 0)){ showToast('Ingresa el valor.'); return; }
+  }
+  if(tipo !== 'manuales' && !files.length && (tipo === 'cotizaciones' || !(anterior?.archivos||[]).length)){ showToast('Adjunta el PDF o la imagen.'); return; }
+
+  const btn = document.getElementById('itemSaveBtn');
+  btn.disabled = true;
+  try{
+    let archivos = anterior?.archivos || [];
+    if(files.length){
+      showToast('Subiendo archivos...');
+      archivos = [];
+      for(const file of files){
+        const fileRef = ref(storage, `proyectos/${proyId}/${Date.now()}_${file.name}`);
+        await uploadBytes(fileRef, file);
+        archivos.push({ url: await getDownloadURL(fileRef), nombre: file.name });
+      }
+    }
+    const item = { id: itemId || (Date.now().toString(36) + Math.random().toString(36).slice(2,7)),
+                   usuario: currentUser.nombre, fecha: new Date().toISOString() };
+    if(tipo !== 'manuales') item.archivos = archivos;
+    if(tipo !== 'cotizaciones'){ item.nombre = nombre; item.valor = Number(valorTxt); }
+    if(tipo === 'soportados') item.soporte = document.getElementById('itemSoporte').value;
+
+    // Modificar una cotización crea una versión nueva y conserva la anterior.
+    const reemplazar = itemId && tipo !== 'cotizaciones';
+    await cambiarLista(proyId, tipo, lista => reemplazar ? lista.map(x => x.id === itemId ? item : x)
+      : [...lista, tipo === 'cotizaciones' && itemId ? { ...item, id: Date.now().toString(36) } : item]);
+    closeItemModal();
+    showToast('Guardado.');
+  }catch(e){
+    console.error(e);
+    showToast('No se pudo guardar. Revisa la conexión y las reglas de Firebase.');
+  }finally{ btn.disabled = false; }
+}
+
+window.deleteItem = async function(proyId, tipo, itemId){
+  if(!confirm('¿Quitar este registro?')) return;
+  try{ await cambiarLista(proyId, tipo, lista => lista.filter(x => x.id !== itemId)); }
+  catch(e){ console.error(e); showToast('No se pudo quitar.'); }
 }
 
 /* ============================================================
