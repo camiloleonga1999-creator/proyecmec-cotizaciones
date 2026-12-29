@@ -2724,10 +2724,41 @@ let itemCtx = null; // { proyId, tipo:'cotizaciones'|'soportados'|'manuales'|'re
 function faseProyecto(p){
   const hay = (k) => (p[k]||[]).length > 0;
   if(!hay('cotizaciones') || !(hay('soportados') || hay('manuales'))) return { clase:'', texto:'Pendiente: cotización y materiales' };
-  if(!hay('recaudos')) return { clase:'fase-azul', texto:'Cotizado: falta recaudo a la cuenta de ahorro' };
-  if(!hay('controles')) return { clase:'fase-rojo', texto:'Recaudo registrado: falta control de recaudo' };
-  return { clase:'fase-verde', texto:'Control de recaudo realizado' };
+  if(!hay('controles')) return { clase:'fase-azul', texto:'Cotizado: falta control de recaudo' };
+  if(!hay('recaudos')) return { clase:'fase-rojo', texto:'Control hecho: falta recaudo a la cuenta de ahorro' };
+  return { clase:'fase-verde', texto:'Recaudado en la cuenta de ahorro' };
 }
+// orden 0..19 = 1A..20A, 20..39 = 1B..20B... (después de la Z sigue AA)
+function codigoProyecto(orden){
+  if(!Number.isInteger(orden)) return '';
+  let letras = '';
+  for(let n = Math.floor(orden / 20) + 1; n > 0; n = Math.floor((n - 1) / 26))
+    letras = String.fromCharCode(65 + (n - 1) % 26) + letras;
+  return (orden % 20 + 1) + letras;
+}
+const contadorRef = () => doc(db,'config','proyectos'); // { siguiente }
+
+// Numera, por fecha de creación, los proyectos que aún no tienen código.
+let numerando = false;
+async function numerarPendientes(){
+  const faltan = proyectos.filter(p => !Number.isInteger(p.orden)).sort((a,b)=> (a.fechaMs||0) - (b.fechaMs||0));
+  if(!faltan.length || numerando) return;
+  numerando = true;
+  try{
+    await runTransaction(db, async (tx) => {
+      const cont = await tx.get(contadorRef());
+      const snaps = [];
+      for(const p of faltan) snaps.push(await tx.get(doc(db,'proyectos', p.id)));
+      let n = cont.exists() ? cont.data().siguiente : 0;
+      snaps.forEach((s, i) => {
+        if(s.exists() && !Number.isInteger(s.data().orden)) tx.update(doc(db,'proyectos', faltan[i].id), { orden: n++ });
+      });
+      tx.set(contadorRef(), { siguiente: n });
+    });
+  }catch(e){ console.error(e); }
+  finally{ numerando = false; }
+}
+
 const esImpuesto = (tipo) => tipo === 'recaudos' || tipo === 'controles';
 const hoyLocal = () => new Date().toLocaleDateString('en-CA');
 
@@ -2737,6 +2768,7 @@ function listenProyectos(){
     snap.forEach(d => proyectos.push({ id:d.id, ...d.data() }));
     proyectos.sort((a,b)=> (b.fechaMs||0) - (a.fechaMs||0));
     if(currentView.type === 'proyectos' || currentView.type === 'proyecto') renderMain();
+    numerarPendientes();
   }, (e) => { console.error(e); showToast('No se pudieron cargar los proyectos. Revisa las reglas de Firestore.'); });
 }
 
@@ -2764,7 +2796,7 @@ function renderProyectos(main){
       const f = faseProyecto(p);
       return `<div class="empresa-card ${f.clase}" onclick="goProyecto('${p.id}')">
         <div class="stripe" style="background:#1f5fd1"></div>
-        <h3>${escapeHtml(p.nombre)}</h3>
+        <h3>${codigoProyecto(p.orden)} · ${escapeHtml(p.nombre)}</h3>
         <div class="nit">${escapeHtml(p.descripcion || '')}</div>
         <div class="mini-stats">
           <div>Valor <b>${fmtPesos(t.valor)}</b></div>
@@ -2808,7 +2840,7 @@ function renderProyecto(main){
 
   main.innerHTML = `
     <div class="page-header">
-      <div><h2>${escapeHtml(p.nombre)}</h2><div class="sub">${escapeHtml(p.descripcion || '')}</div></div>
+      <div><h2>${codigoProyecto(p.orden)} · ${escapeHtml(p.nombre)}</h2><div class="sub">${escapeHtml(p.descripcion || '')}</div></div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn btn-outline btn-sm" onclick="goProyectos()">← Proyectos</button>
         <button class="btn btn-outline btn-sm" onclick="openProyModal('${p.id}')">Editar</button>
@@ -2824,8 +2856,8 @@ function renderProyecto(main){
     ${seccion(p, 'cotizaciones', 'Cotización', '+ Subir cotización', cots, null)}
     ${seccion(p, 'soportados', 'Materiales con factura o cotización', '+ Agregar', soportados, t.soportados)}
     ${seccion(p, 'manuales', 'Materiales manuales (sin factura)', '+ Agregar', manuales, t.manuales)}
-    ${seccion(p, 'recaudos', 'Recaudo de impuestos a la cuenta de ahorro', '+ Registrar', filasImpuesto('recaudos'), sumaValores(p.recaudos))}
-    ${seccion(p, 'controles', 'Control de recaudo de impuestos', '+ Registrar', filasImpuesto('controles'), sumaValores(p.controles))}`;
+    ${seccion(p, 'controles', 'Control de recaudo de impuestos', '+ Registrar', filasImpuesto('controles'), sumaValores(p.controles))}
+    ${seccion(p, 'recaudos', 'Recaudo de impuestos a la cuenta de ahorro', '+ Registrar', filasImpuesto('recaudos'), sumaValores(p.recaudos))}`;
 }
 
 window.openProyModal = function(id){
@@ -2851,9 +2883,17 @@ window.saveProyecto = async function(){
     if(editingProyId){
       await updateDoc(doc(db,'proyectos', editingProyId), { nombre, descripcion, valor });
     } else {
-      const nuevo = await addDoc(collection(db,'proyectos'), {
+      await numerarPendientes();
+      const nuevo = doc(collection(db,'proyectos'));
+      const datos = {
         nombre, descripcion, valor, cotizaciones: [], soportados: [], manuales: [], recaudos: [], controles: [],
         creadoPor: currentUser.nombre, fecha: new Date().toISOString(), fechaMs: Date.now()
+      };
+      await runTransaction(db, async (tx) => {
+        const cont = await tx.get(contadorRef());
+        const orden = cont.exists() ? cont.data().siguiente : 0;
+        tx.set(nuevo, { ...datos, orden });
+        tx.set(contadorRef(), { siguiente: orden + 1 });
       });
       goProyecto(nuevo.id);
     }
@@ -2878,8 +2918,8 @@ window.openItemModal = function(proyId, tipo, itemId){
   const p = proyectos.find(x => x.id === proyId);
   if(!p) return;
   const item = (p[tipo]||[]).find(x => x.id === itemId) || {};
-  if(!itemId && tipo === 'recaudos' && !faseProyecto(p).clase){ showToast('Primero sube la cotización y los materiales.'); return; }
-  if(!itemId && tipo === 'controles' && !['fase-rojo','fase-verde'].includes(faseProyecto(p).clase)){ showToast('Primero registra el recaudo en la cuenta de ahorro.'); return; }
+  if(!itemId && tipo === 'controles' && !faseProyecto(p).clase){ showToast('Primero sube la cotización y los materiales.'); return; }
+  if(!itemId && tipo === 'recaudos' && !['fase-rojo','fase-verde'].includes(faseProyecto(p).clase)){ showToast('Primero registra el control de recaudo.'); return; }
   itemCtx = { proyId, tipo, itemId: itemId || null };
   const esCot = tipo === 'cotizaciones';
   document.getElementById('itemModalTitle').textContent = esCot ? (itemId ? 'Modificar cotización' : 'Subir cotización')
