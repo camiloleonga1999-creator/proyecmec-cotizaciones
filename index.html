@@ -323,6 +323,10 @@
   .proy-row a{ color:#1f5fd1; }
   .proy-total{ display:flex; justify-content:space-between; padding-top:12px; border-top:2px solid var(--line); font-weight:600; }
   .proy-vacio{ color:var(--ink-faint); font-size:13px; padding:8px 0; }
+  .empresa-card.fase-azul, .proy-estado.fase-azul{ background:#dbe8ff; border:2px solid #1f5fd1; }
+  .empresa-card.fase-rojo, .proy-estado.fase-rojo{ background:#fbe0dc; border:2px solid #b23b2e; }
+  .empresa-card.fase-verde, .proy-estado.fase-verde{ background:#d8f0e1; border:2px solid #2f9d5b; }
+  .proy-estado{ background:var(--panel); border:1px solid var(--line); padding:10px 14px; margin-bottom:16px; font-weight:600; font-size:14px; }
 
   @media (max-width: 900px){
     #app.active{ grid-template-columns:1fr; }
@@ -577,6 +581,7 @@
     </div>
     <div class="modal-body">
       <div class="field" id="itemNombreWrap"><label id="itemNombreLabel">Nombre</label><input type="text" id="itemNombre"></div>
+      <div class="field" id="itemFechaWrap"><label>Fecha</label><input type="date" id="itemFecha"></div>
       <div class="field" id="itemSoporteWrap">
         <label>Tipo de soporte</label>
         <select id="itemSoporte"><option>Factura de compra</option><option>Cotización</option></select>
@@ -2713,7 +2718,18 @@ window.addUsuario = async function(){
    ============================================================ */
 let proyectos = [];
 let editingProyId = null;
-let itemCtx = null; // { proyId, tipo:'cotizaciones'|'soportados'|'manuales', itemId }
+let itemCtx = null; // { proyId, tipo:'cotizaciones'|'soportados'|'manuales'|'recaudos'|'controles', itemId }
+
+// El color se calcula con lo que hay guardado; cada fase exige la anterior.
+function faseProyecto(p){
+  const hay = (k) => (p[k]||[]).length > 0;
+  if(!hay('cotizaciones') || !(hay('soportados') || hay('manuales'))) return { clase:'', texto:'Pendiente: cotización y materiales' };
+  if(!hay('recaudos')) return { clase:'fase-azul', texto:'Cotizado: falta recaudo a la cuenta de ahorro' };
+  if(!hay('controles')) return { clase:'fase-rojo', texto:'Recaudo registrado: falta control de recaudo' };
+  return { clase:'fase-verde', texto:'Control de recaudo realizado' };
+}
+const esImpuesto = (tipo) => tipo === 'recaudos' || tipo === 'controles';
+const hoyLocal = () => new Date().toLocaleDateString('en-CA');
 
 function listenProyectos(){
   onSnapshot(collection(db,'proyectos'), (snap) => {
@@ -2745,7 +2761,8 @@ function renderProyectos(main){
     </div>
     ${proyectos.length ? `<div class="empresas-grid">${proyectos.map(p => {
       const t = totalesProyecto(p);
-      return `<div class="empresa-card" onclick="goProyecto('${p.id}')">
+      const f = faseProyecto(p);
+      return `<div class="empresa-card ${f.clase}" onclick="goProyecto('${p.id}')">
         <div class="stripe" style="background:#1f5fd1"></div>
         <h3>${escapeHtml(p.nombre)}</h3>
         <div class="nit">${escapeHtml(p.descripcion || '')}</div>
@@ -2753,6 +2770,7 @@ function renderProyectos(main){
           <div>Valor <b>${fmtPesos(t.valor)}</b></div>
           <div>Materiales <b>${fmtPesos(t.inversion)}</b></div>
           <div>Utilidad <b style="color:var(${t.utilidad < 0 ? '--rust' : '--green'})">${fmtPesos(t.utilidad)}</b></div>
+          <div>${f.texto}</div>
         </div>
       </div>`;
     }).join('')}</div>` : '<div class="empty-state">Aún no hay proyectos.</div>'}`;
@@ -2784,6 +2802,9 @@ function renderProyecto(main){
   const soportados = (p.soportados||[]).map(m => filaItem(p, 'soportados', m, m.nombre,
     `${escapeHtml(m.soporte||'')}: ${linksArchivos(m.archivos)}`)).join('');
   const manuales = (p.manuales||[]).map(m => filaItem(p, 'manuales', m, m.nombre, '')).join('');
+  const fase = faseProyecto(p);
+  const filasImpuesto = (tipo) => (p[tipo]||[]).map(m => filaItem(p, tipo, m, m.nombre || (tipo === 'recaudos' ? 'Recaudo' : 'Control'),
+    [String(m.fechaRegistro||'').split('-').reverse().join('/'), escapeHtml(m.usuario||''), linksArchivos(m.archivos)].filter(Boolean).join(' · '))).join('');
 
   main.innerHTML = `
     <div class="page-header">
@@ -2794,6 +2815,7 @@ function renderProyecto(main){
         ${currentUser.rol === 'administrador' ? `<button class="btn btn-outline btn-sm" onclick="deleteProyecto('${p.id}')">Eliminar</button>` : ''}
       </div>
     </div>
+    <div class="proy-estado ${fase.clase}">${fase.texto}</div>
     <div class="proy-stats">
       ${statCard('amber', 'Valor del proyecto', fmtPesos(t.valor))}
       ${statCard('indigo', 'Total materiales', fmtPesos(t.inversion))}
@@ -2801,7 +2823,9 @@ function renderProyecto(main){
     </div>
     ${seccion(p, 'cotizaciones', 'Cotización', '+ Subir cotización', cots, null)}
     ${seccion(p, 'soportados', 'Materiales con factura o cotización', '+ Agregar', soportados, t.soportados)}
-    ${seccion(p, 'manuales', 'Materiales manuales (sin factura)', '+ Agregar', manuales, t.manuales)}`;
+    ${seccion(p, 'manuales', 'Materiales manuales (sin factura)', '+ Agregar', manuales, t.manuales)}
+    ${seccion(p, 'recaudos', 'Recaudo de impuestos a la cuenta de ahorro', '+ Registrar', filasImpuesto('recaudos'), sumaValores(p.recaudos))}
+    ${seccion(p, 'controles', 'Control de recaudo de impuestos', '+ Registrar', filasImpuesto('controles'), sumaValores(p.controles))}`;
 }
 
 window.openProyModal = function(id){
@@ -2828,7 +2852,7 @@ window.saveProyecto = async function(){
       await updateDoc(doc(db,'proyectos', editingProyId), { nombre, descripcion, valor });
     } else {
       const nuevo = await addDoc(collection(db,'proyectos'), {
-        nombre, descripcion, valor, cotizaciones: [], soportados: [], manuales: [],
+        nombre, descripcion, valor, cotizaciones: [], soportados: [], manuales: [], recaudos: [], controles: [],
         creadoPor: currentUser.nombre, fecha: new Date().toISOString(), fechaMs: Date.now()
       });
       goProyecto(nuevo.id);
@@ -2843,7 +2867,7 @@ window.saveProyecto = async function(){
 
 window.deleteProyecto = async function(id){
   if(currentUser.rol !== 'administrador') return;
-  if(!confirm('¿Eliminar este proyecto con sus cotizaciones y materiales?')) return;
+  if(!confirm('¿Eliminar este proyecto con todos sus registros?')) return;
   try{
     await deleteDoc(doc(db,'proyectos', id));
     goProyectos();
@@ -2854,9 +2878,16 @@ window.openItemModal = function(proyId, tipo, itemId){
   const p = proyectos.find(x => x.id === proyId);
   if(!p) return;
   const item = (p[tipo]||[]).find(x => x.id === itemId) || {};
+  if(!itemId && tipo === 'recaudos' && !faseProyecto(p).clase){ showToast('Primero sube la cotización y los materiales.'); return; }
+  if(!itemId && tipo === 'controles' && !['fase-rojo','fase-verde'].includes(faseProyecto(p).clase)){ showToast('Primero registra el recaudo en la cuenta de ahorro.'); return; }
   itemCtx = { proyId, tipo, itemId: itemId || null };
   const esCot = tipo === 'cotizaciones';
-  document.getElementById('itemModalTitle').textContent = esCot ? (itemId ? 'Modificar cotización' : 'Subir cotización') : (itemId ? 'Editar material' : 'Agregar material');
+  document.getElementById('itemModalTitle').textContent = esCot ? (itemId ? 'Modificar cotización' : 'Subir cotización')
+    : esImpuesto(tipo) ? (tipo === 'recaudos' ? 'Recaudo a la cuenta de ahorro' : 'Control de recaudo')
+    : (itemId ? 'Editar material' : 'Agregar material');
+  document.getElementById('itemNombreLabel').textContent = esImpuesto(tipo) ? 'Nota (opcional)' : 'Nombre';
+  document.getElementById('itemFechaWrap').style.display = esImpuesto(tipo) ? 'block' : 'none';
+  document.getElementById('itemFecha').value = item.fechaRegistro || hoyLocal();
   document.getElementById('itemNombreWrap').style.display = esCot ? 'none' : 'block';
   document.getElementById('itemValorWrap').style.display = esCot ? 'none' : 'block';
   document.getElementById('itemSoporteWrap').style.display = tipo === 'soportados' ? 'block' : 'none';
@@ -2891,10 +2922,10 @@ window.saveItem = async function(){
   const files = tipo === 'manuales' ? [] : Array.from(document.getElementById('itemArchivos').files || []);
 
   if(tipo !== 'cotizaciones'){
-    if(!nombre){ showToast('Ingresa el nombre del material.'); return; }
+    if(!nombre && !esImpuesto(tipo)){ showToast('Ingresa el nombre del material.'); return; }
     if(!(Number(valorTxt) > 0)){ showToast('Ingresa el valor.'); return; }
   }
-  if(tipo !== 'manuales' && !files.length && (tipo === 'cotizaciones' || !(anterior?.archivos||[]).length)){ showToast('Adjunta el PDF o la imagen.'); return; }
+  if(tipo !== 'manuales' && !esImpuesto(tipo) && !files.length && (tipo === 'cotizaciones' || !(anterior?.archivos||[]).length)){ showToast('Adjunta el PDF o la imagen.'); return; }
 
   const btn = document.getElementById('itemSaveBtn');
   btn.disabled = true;
@@ -2913,6 +2944,7 @@ window.saveItem = async function(){
                    usuario: currentUser.nombre, fecha: new Date().toISOString() };
     if(tipo !== 'manuales') item.archivos = archivos;
     if(tipo !== 'cotizaciones'){ item.nombre = nombre; item.valor = Number(valorTxt); }
+    if(esImpuesto(tipo)) item.fechaRegistro = document.getElementById('itemFecha').value || hoyLocal();
     if(tipo === 'soportados') item.soporte = document.getElementById('itemSoporte').value;
 
     // Modificar una cotización crea una versión nueva y conserva la anterior.
